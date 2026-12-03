@@ -49,6 +49,7 @@ function notify_new_booking(array $b, array $seriesDates = [], bool $modified = 
 function notify_decision(array $b): void
 {
     $ok = $b['status'] === 'approved';
+    if ($ok) { try { notify_duty_change($b, false); } catch (Throwable $e) { app_log('Feladat értesítés hiba: ' . $e->getMessage()); } }
     tpl_mail($ok ? 'engedelyezve' : 'elutasitva', $b['email'], tpl_vars_from_booking($b), $b, abs_url('booking', ['id' => $b['id']]), $ok ? pdf_attachment($b) : []);
     push_to_users([(int)$b['user_id']], [
         'title' => $ok ? 'Rendezvényed engedélyezték' : 'Rendezvényed elutasították',
@@ -64,6 +65,7 @@ function notify_cancelled(array $b): void
     if ($to) {
         tpl_mail('lemondva', $to, tpl_vars_from_booking($b), $b);
     }
+    try { notify_duty_change($b, true); } catch (Throwable $e) { app_log('Feladat értesítés hiba: ' . $e->getMessage()); }
     push_to_users(array_diff(staff_ids_for_room($b['approver_role']), [(int)(current_user()['id'] ?? 0)]), [
         'title' => 'Foglalás lemondva',
         'body' => $b['title'] . ' · ' . $b['room_name'] . ' · ' . hu_short($b['bdate']) . ' ' . $b['start_time'],

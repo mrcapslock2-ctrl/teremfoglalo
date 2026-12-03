@@ -1,6 +1,7 @@
 <?php $f = fn($k) => e(get($k)); ?>
 <div class="pagehead"><div><h1>Összes foglalás</h1><p class="muted">Minden foglalásnál látszik, ki rögzítette és mikor.</p></div>
   <div class="row wr">
+    <a class="btn" href="<?= e(url('daily')) ?>"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v3H9zM6 6H4v15h16V6h-2"/><path d="M8 12l2 2 4-4M8 17h8"/></svg> Napi feladatlista</a>
     <a class="btn primary" href="<?= e(url('display')) ?>" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg> Kijelző (F11)</a>
     <a class="btn" href="<?= e(url('admin', array_filter(['room' => get('room'), 'status' => get('status'), 'q' => get('q'), 'export' => 'csv']))) ?>">Exportálás (CSV / Excel)</a>
   </div></div>

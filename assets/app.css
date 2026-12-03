@@ -282,3 +282,45 @@ html.modal-open{overflow:hidden}
 @keyframes smup{from{transform:translateY(100%)}to{transform:none}}
 .trkwrap{padding:8px 0 4px}
 .sent-chg{margin-top:4px;font-size:13px;font-weight:600;color:#B35F0B}
+
+/* Napi feladatlista */
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:middle}
+.dutytbl td{vertical-align:top}
+.dutygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.dutycard h3{margin:0;display:flex;align-items:center;gap:8px}
+.dutycard .count{background:#F28C28;color:#0F2342;border-radius:999px;font-size:12px;padding:2px 8px}
+.dutyrow{border-top:1px solid #EEF0F4;padding-top:8px}
+.dutyform{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px 16px}
+.w-sm{max-width:220px}
+.printonly{display:none}
+@media print{.topbar,.foot,.noprint,.tabs,.push-banner,.install-banner,.dutygrid~*{display:none!important}.printonly{display:block}.card{box-shadow:none;border:1px solid #ccc}body{background:#fff}}
+
+/* Visszajelzés */
+.fbwrap{max-width:680px;margin:0 auto}
+.fbhead{display:flex;gap:16px;align-items:center}.fbhead h1{margin:0}.fbhead p{margin:4px 0 0}
+.fbicon{flex:none;animation:none}
+.fbq{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}
+.fbq legend{font-weight:700;color:#0F2342;margin-bottom:10px;padding:0}
+.seg{display:flex;gap:10px;flex-wrap:wrap}
+.seg label,.chip{cursor:pointer}
+.seg input,.chip input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:inline-block;padding:12px 18px;border:2px solid #D5D9E2;border-radius:12px;font-weight:600;background:#fff}
+.seg input:checked+span{border-color:#F28C28;background:#FFF1E3;color:#0F2342}
+.seg input:focus-visible+span,.chip input:focus-visible+span{outline:3px solid #0F2342;outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip span{display:inline-block;padding:8px 14px;border:1.5px solid #D5D9E2;border-radius:999px;font-size:14px;background:#fff}
+.chip input:checked+span{border-color:#C23A3A;background:#FDECEC;color:#8A1F1F;font-weight:600}
+.chip.ok input:checked+span{border-color:#1E8A5A;background:#E6F5EE;color:#155C3B}
+.starsel{display:inline-flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px}
+.starsel input{position:absolute;opacity:0}
+.starsel label{font-size:34px;line-height:1;color:#D5D9E2;cursor:pointer;transition:color .1s}
+.starsel input:checked~label,.starsel label:hover,.starsel label:hover~label{color:#F28C28}
+.starsel input:focus-visible+label{outline:2px solid #0F2342;border-radius:4px}
+.stars{color:#F28C28;letter-spacing:1px}.stars .off{color:#D5D9E2}
+.fbbox{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#F3F5F9;border-radius:12px;padding:12px 16px}
+.fbask{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #E3E5EA;border-left:4px solid #0F2342;border-radius:14px;padding:12px 16px}
+.fbask-ic{width:40px;height:40px;border-radius:50%;background:#F28C28;display:flex;align-items:center;justify-content:center;flex:none}
+.fbask-t{flex:1 1 220px;min-width:0}
+.fbask form{margin:0}
+.fbkpis{gap:24px}.kpi-s{display:flex;flex-direction:column;gap:2px}.kpi-s strong{font-size:24px;color:#0F2342}.kpi-s strong.bad{color:#A12828}
+.fbrow{border-top:1px solid #EEF0F4;padding-top:8px;display:flex;flex-direction:column;gap:4px}

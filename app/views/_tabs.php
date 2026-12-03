@@ -1,7 +1,7 @@
 <?php
 $tabs = [];
 if (is_superadmin($me)) $tabs[] = ['settings', 'Általános'];
-if (is_admin($me)) $tabs[] = ['users', 'Felhasználók'];
+if (is_admin($me)) { $tabs[] = ['users', 'Felhasználók']; $tabs[] = ['duties', 'Szolgáltatások']; }
 if (is_staff($me)) $tabs[] = ['display_settings', 'Kijelző'];
 if (is_superadmin($me)) { $tabs[] = ['mail_templates', 'E-mail szövegek']; $tabs[] = ['audit', 'Tevékenységnapló']; $tabs[] = ['data_backup', 'Adatmentés']; $tabs[] = ['updates', 'Oldal frissítése']; $tabs[] = ['preview', 'Nézet szerepkörönként']; }
 $cur = get('r');

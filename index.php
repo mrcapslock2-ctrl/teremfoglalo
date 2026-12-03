@@ -123,7 +123,8 @@ case 'calendar':
     $friday = date('Y-m-d', strtotime($monday . ' +4 days'));
     $events = $roomId ? week_bookings($roomId, $monday, $friday) : [];
     $openBookings = open_bookings_for($me);
-    view('calendar', compact('me', 'rooms', 'roomId', 'monday', 'friday', 'events', 'openBookings'), 'Naptár');
+    $fbPending = feedback_pending_for($me);
+    view('calendar', compact('me', 'rooms', 'roomId', 'monday', 'friday', 'events', 'openBookings', 'fbPending'), 'Naptár');
     break;
 
 // ---------- New booking (rendezvénybejelentő) ----------
@@ -458,6 +459,56 @@ case 'display_settings':
     view('display_settings', ['me' => $me], 'Kijelző');
     break;
 
+// ---------- Napi feladatlista ----------
+case 'daily':
+    $me = require_role('is_staff');
+    $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', get('d')) ? get('d') : date('Y-m-d');
+    $bookings = day_duty_bookings($date);
+    view('daily', compact('me', 'date', 'bookings'), 'Napi feladatlista');
+    break;
+
+case 'duties':
+    $me = require_role('is_admin');
+    if ($method === 'POST') {
+        if (post('action') === 'test') {
+            $n = send_daily_duties(true, $me['email']);
+            flash($n ? 'A mai lista elküldve: ' . $me['email'] : 'A küldés nem sikerült, nézd meg a levelezési beállításokat.', $n ? 'ok' : 'bad');
+        } else {
+            $bad = [];
+            foreach (duty_types() as $k => $l) {
+                $raw = post('duty_' . $k);
+                $ok = email_list($raw);
+                foreach (array_filter(array_map('trim', preg_split('/[,;\s]+/', $raw) ?: [])) as $x) if (!in_array($x, $ok, true)) $bad[] = $x;
+                set_setting('duty_emails_' . $k, implode(', ', $ok));
+            }
+            set_setting('duties_on', post('duties_on') === '1' ? '1' : '0');
+            set_setting('duties_time', preg_match('/^\d{2}:\d{2}$/', post('duties_time')) ? post('duties_time') : '07:00');
+            set_setting('feedback_on', post('feedback_on') === '1' ? '1' : '0');
+            set_setting('feedback_emails', implode(', ', email_list(post('feedback_emails'))));
+            audit('duty_settings');
+            flash($bad ? 'Mentve, de ezeket nem értelmeztük e-mail címként: ' . implode(', ', $bad) : 'Mentve.', $bad ? 'bad' : 'ok');
+        }
+        redirect(url('duties'));
+    }
+    view('duties', ['me' => $me], 'Szolgáltatások és visszajelzés');
+    break;
+
+// ---------- Visszajelzés ----------
+case 'feedback':
+    $me = require_login();
+    $b = booking((int)(get('id') ?: post('id')));
+    if (!$b || ((int)$b['user_id'] !== (int)$me['id'] && !is_admin($me))) { view('message', ['msg' => 'Ehhez a foglaláshoz nem adhatsz visszajelzést.'], 'Visszajelzés'); break; }
+    if ($b['status'] !== 'approved' || booking_open($b)) { view('message', ['msg' => 'Visszajelzést a rendezvény után lehet adni.'], 'Visszajelzés'); break; }
+    if ($method === 'POST' && !in_preview()) {
+        $held = post('held') !== '0';
+        $issues = (array)($_POST['issues'] ?? []);
+        save_feedback($b, $me, $held, max(0, min(5, (int)post('rating'))), array_map('strval', $issues), post('comment'));
+        flash($held && ($issues || ((int)post('rating') && (int)post('rating') <= 2)) ? 'Köszönjük! A problémát továbbítottuk, hogy legközelebb rendben legyen.' : 'Köszönjük a visszajelzést!');
+        redirect(post('back') === 'home' ? url('calendar') : url('booking', ['id' => $b['id']]));
+    }
+    view('feedback', compact('me', 'b'), 'Hogy sikerült?');
+    break;
+
 // ---------- Statisztika ----------
 case 'stats':
     $me = require_role('is_staff');
@@ -500,9 +551,25 @@ case 'stats':
         foreach ($status as $k => $n) fputcsv($o, [STATUSES[$k][0] ?? $k, $n], ';');
         fputcsv($o, [], ';'); fputcsv($o, ['Szolgáltatás', 'Igénylések'], ';');
         foreach ($svc as $k => $n) fputcsv($o, [SERVICES[$k], $n], ';');
+        fputcsv($o, [], ';'); fputcsv($o, ['Visszajelzés', 'Dátum', 'Terem', 'Rendezvény', 'Megtartva', 'Értékelés', 'Probléma', 'Megjegyzés'], ';');
+        foreach ($appr as $b) if ($b['fb_at']) fputcsv($o, ['', $b['bdate'], $b['room_name'], $b['title'], (int)$b['fb_held'] ? 'igen' : 'nem', $b['fb_rating'] ?: '', implode(', ', array_map(fn($k) => FEEDBACK_ISSUES[$k] ?? $k, array_filter(explode(',', (string)$b['fb_issues'])))), $b['fb_comment']], ';');
         exit;
     }
-    view('stats', compact('me', 'month', 'rooms', 'people', 'wd', 'svc', 'status', 'capacity', 'workdays', 'appr', 'heads'), 'Statisztika');
+    $fb = ['held' => 0, 'missed' => 0, 'none' => 0, 'rsum' => 0, 'rn' => 0, 'issues' => array_fill_keys(array_keys(FEEDBACK_ISSUES), 0), 'rooms' => [], 'recent' => []];
+    foreach ($appr as $b) {
+        if (($b['bdate'] . ' ' . $b['end_time']) > date('Y-m-d H:i')) continue;
+        if (!$b['fb_at']) { $fb['none']++; continue; }
+        if (!(int)$b['fb_held']) { $fb['missed']++; $fb['recent'][] = $b; continue; }
+        $fb['held']++;
+        if ($b['fb_rating']) { $fb['rsum'] += (int)$b['fb_rating']; $fb['rn']++; }
+        $iss = array_filter(explode(',', (string)$b['fb_issues']));
+        foreach ($iss as $k) if (isset($fb['issues'][$k])) $fb['issues'][$k]++;
+        if ($iss) $fb['rooms'][$b['room_name']] = ($fb['rooms'][$b['room_name']] ?? 0) + 1;
+        if ($iss || $b['fb_comment']) $fb['recent'][] = $b;
+    }
+    usort($fb['recent'], fn($a, $b) => strcmp($b['fb_at'], $a['fb_at']));
+    $fb['recent'] = array_slice($fb['recent'], 0, 8);
+    view('stats', compact('me', 'month', 'rooms', 'people', 'wd', 'svc', 'status', 'capacity', 'workdays', 'appr', 'heads', 'fb'), 'Statisztika');
     break;
 
 // ---------- E-mail szövegek ----------
@@ -527,7 +594,7 @@ case 'mail_templates':
                 flash('E-mail szöveg elmentve.');
             } else {
                 $sb = tpl_sample_booking();
-                [$subj, $html] = tpl_render($key, tpl_vars_from_booking($sb) + ['{tipus}' => 'Új rendezvénybejelentő', '{alkalmak}' => 'dec. 14., dec. 21.', '{alkalmak_szama}' => '2'], $sb, abs_url(''));
+                [$subj, $html] = tpl_render($key, tpl_sample_vars($sb), $sb, abs_url(''));
                 $ok = send_mail($me['email'], '[Próba] ' . $subj, $html);
                 flash($ok ? 'Próba levél elküldve: ' . $me['email'] : 'A küldés nem sikerült.', $ok ? 'ok' : 'bad');
             }
@@ -536,7 +603,7 @@ case 'mail_templates':
     }
     $t = tpl_get($key);
     $sb = tpl_sample_booking();
-    [$pSubject, $pHtml] = tpl_render($key, tpl_vars_from_booking($sb) + ['{tipus}' => 'Új rendezvénybejelentő', '{alkalmak}' => hu_short($sb['bdate']) . ', ' . hu_short(date('Y-m-d', strtotime($sb['bdate'] . ' +7 days'))), '{alkalmak_szama}' => '2'], $sb, '#');
+    [$pSubject, $pHtml] = tpl_render($key, tpl_sample_vars($sb), $sb, '#');
     view('mail_templates', compact('me', 'key', 't', 'pSubject', 'pHtml'), 'E-mail szövegek');
     break;
 

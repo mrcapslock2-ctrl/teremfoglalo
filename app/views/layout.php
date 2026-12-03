@@ -14,7 +14,7 @@ if ($me) {
     if (is_admin($me)) $nav[] = ['rooms', 'Termek'];
     if (is_staff($me)) $nav[] = ['settings', 'Beállítások'];
 }
-$isActive = fn($r) => $active === $r || ($r === '' && $active === 'calendar') || ($r === 'settings' && in_array($active, ['users', 'updates', 'preview', 'display_settings', 'data_backup', 'audit', 'mail_templates'], true));
+$isActive = fn($r) => $active === $r || ($r === '' && $active === 'calendar') || ($r === 'settings' && in_array($active, ['users', 'updates', 'preview', 'display_settings', 'data_backup', 'audit', 'mail_templates', 'duties'], true));
 ?><!doctype html>
 <html lang="hu">
 <head>

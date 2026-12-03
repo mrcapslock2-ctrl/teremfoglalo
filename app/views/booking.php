@@ -14,6 +14,12 @@ $canCancel = ($own || is_admin($me)) && in_array($b['status'], ['pending', 'appr
     <?php endif; ?>
 
     <div class="trkwrap"><?= booking_tracker($b) ?></div>
+    <?php if ($b['status'] === 'approved' && !booking_open($b) && ($own || is_staff($me))): ?>
+      <div class="fbbox">
+        <div><strong>Visszajelzés</strong> <?= $b['fb_at'] ? feedback_summary_html($b) : '<span class="muted">még nem érkezett</span>' ?></div>
+        <?php if ($own || is_admin($me)): ?><a class="btn sm<?= $b['fb_at'] ? '' : ' primary' ?>" href="<?= e(url('feedback', ['id' => $b['id']])) ?>"><?= $b['fb_at'] ? 'Módosítás' : 'Hogy sikerült?' ?></a><?php endif; ?>
+      </div>
+    <?php endif; ?>
 
     <div class="dl">
       <div class="dl-head"><span class="muted">Foglalási azonosító</span><strong class="mono"><?= e($b['ref']) ?></strong></div>

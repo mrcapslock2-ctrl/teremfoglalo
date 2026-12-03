@@ -43,6 +43,21 @@ $toMin = fn($t) => (int)substr($t, 0, 2) * 60 + (int)substr($t, 3, 2);
     <a class="btn" href="<?= e(url('calendar_feeds')) ?>"><?= google_logo() ?> Saját naptárba</a>
   </div>
 </div>
+<?php if (!empty($fbPending)): ?>
+<section class="tracklist" aria-label="Visszajelzésre vár">
+  <?php foreach ($fbPending as $fbb): ?>
+  <div class="fbask">
+    <div class="fbask-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F2342" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3.5-7.1"/><path d="M8 13s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg></div>
+    <div class="fbask-t"><strong>Hogy sikerült?</strong> <span class="muted"><?= e($fbb['title']) ?> · <?= e($fbb['room_name']) ?> · <?= e(hu_short($fbb['bdate'])) ?></span></div>
+    <div class="row wr fbask-b">
+      <form method="post" action="<?= e(url('feedback')) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$fbb['id'] ?>"><input type="hidden" name="held" value="1"><input type="hidden" name="back" value="home"><button class="btn primary sm">Minden rendben volt</button></form>
+      <a class="btn sm" href="<?= e(url('feedback', ['id' => $fbb['id']])) ?>">Volt gond</a>
+      <a class="btn sm" href="<?= e(url('feedback', ['id' => $fbb['id'], 'held' => 0])) ?>">Elmaradt</a>
+    </div>
+  </div>
+  <?php endforeach; ?>
+</section>
+<?php endif; ?>
 <?php if (!empty($openBookings)): ?>
 <section class="tracklist" aria-label="Folyamatban lévő foglalásaid">
   <div class="tracklist-h"><h2>Foglalásaid állapota</h2><a class="small" href="<?= e(url('my')) ?>">Összes foglalásom</a></div>

@@ -58,3 +58,31 @@ $days = [1 => 'Hétfő', 'Kedd', 'Szerda', 'Csütörtök', 'Péntek', 'Szombat',
     <div class="row wr"><?php foreach ($status as $k => $n): ?><?= status_badge($k) ?> <strong><?= (int)$n ?></strong>&nbsp;&nbsp;<?php endforeach; ?></div>
   </section>
 </div>
+
+<?php $fbTotal = $fb['held'] + $fb['missed'] + $fb['none']; $maxIss = max(1, ...array_values($fb['issues'])); ?>
+<h2 class="mt">Visszajelzések</h2>
+<div class="split">
+  <section class="card stack grow">
+    <div class="row wr fbkpis">
+      <div class="kpi-s"><span class="muted small">Megtartva</span><strong><?= (int)$fb['held'] ?></strong></div>
+      <div class="kpi-s"><span class="muted small">Elmaradt</span><strong class="<?= $fb['missed'] ? 'bad' : '' ?>"><?= (int)$fb['missed'] ?></strong></div>
+      <div class="kpi-s"><span class="muted small">Nem válaszolt</span><strong><?= (int)$fb['none'] ?></strong></div>
+      <div class="kpi-s"><span class="muted small">Átlagos értékelés</span><strong><?= $fb['rn'] ? number_format($fb['rsum'] / $fb['rn'], 1, ',', '') . ' ★' : '—' ?></strong></div>
+      <div class="kpi-s"><span class="muted small">Válaszadási arány</span><strong><?= $fbTotal ? round(($fb['held'] + $fb['missed']) / $fbTotal * 100) . '%' : '—' ?></strong></div>
+    </div>
+    <h3>Legutóbbi megjegyzések és problémák</h3>
+    <?php if (!$fb['recent']): ?><p class="muted">Ebben a hónapban nem jeleztek problémát.</p><?php endif; ?>
+    <?php foreach ($fb['recent'] as $r): ?>
+      <div class="fbrow"><a href="<?= e(url('booking', ['id' => $r['id']])) ?>"><strong><?= e(hu_short($r['bdate'])) ?></strong> · <?= e($r['room_name']) ?> · <?= e($r['title']) ?></a><div><?= feedback_summary_html($r) ?></div></div>
+    <?php endforeach; ?>
+  </section>
+  <section class="card stack side">
+    <h2>Jelzett problémák</h2>
+    <?php foreach ($fb['issues'] as $k => $n): ?>
+    <div class="bar-row compact"><div class="bar-l"><?= e(FEEDBACK_ISSUES[$k]) ?></div><div class="bar"><span style="width: <?= round($n / $maxIss * 100) ?>%; background:#C23A3A"></span></div><div class="bar-v"><?= (int)$n ?></div></div>
+    <?php endforeach; ?>
+    <?php if ($fb['rooms']): arsort($fb['rooms']); ?><h3 class="mt">Termek szerint</h3>
+      <?php foreach ($fb['rooms'] as $rn => $n): ?><div class="row between small"><span><?= e($rn) ?></span><strong><?= (int)$n ?></strong></div><?php endforeach; ?>
+    <?php endif; ?>
+  </section>
+</div>

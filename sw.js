@@ -1,5 +1,5 @@
 /* Teremfoglaló service worker – offline oldal, gyorsítótár, push értesítések */
-var CACHE = 'tf-static-v1.2.2';
+var CACHE = 'tf-static-v1.3.0';
 var PRECACHE = ['offline.html', 'assets/app.css', 'assets/app.js', 'assets/icon.svg', 'assets/icon-192.png', 'manifest.json'];
 
 self.addEventListener('install', function (e) {

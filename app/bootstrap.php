@@ -29,6 +29,7 @@ require APP_DIR . '/ics.php';
 require APP_DIR . '/tasks.php';
 require APP_DIR . '/blackouts.php';
 require APP_DIR . '/audit.php';
+require APP_DIR . '/duties.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_name('TFSESS');

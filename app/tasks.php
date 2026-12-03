@@ -15,6 +15,8 @@ function run_scheduled_tasks(bool $force = false): void
     if (!$force && time() - $last < 300) return;
     set_setting('tasks_last_run', (string)time());
     try { send_reminders(); } catch (Throwable $e) { app_log('Emlékeztető hiba: ' . $e->getMessage()); }
+    try { send_daily_duties(); } catch (Throwable $e) { app_log('Napi feladatlista hiba: ' . $e->getMessage()); }
+    try { send_feedback_requests(); } catch (Throwable $e) { app_log('Visszajelzés-kérés hiba: ' . $e->getMessage()); }
     try {
         if (setting('backup_last_date', '') !== date('Y-m-d')) {
             data_backup_create('auto');

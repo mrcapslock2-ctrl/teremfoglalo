@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 function db(): PDO
 {
@@ -201,7 +201,14 @@ function migrate(): void
             try { db()->exec('ALTER TABLE bookings ADD COLUMN ' . $col); } catch (Throwable $e) { /* already there */ }
         }
     }
-    // Further migrations: if ($current < 4) { ... } – keep each step idempotent.
+    if ($current < 4) {
+        foreach (['fb_held INT NULL', 'fb_rating INT NULL', 'fb_issues VARCHAR(200) NULL', 'fb_comment TEXT NULL', 'fb_at VARCHAR(19) NULL', 'fb_asked INT NOT NULL DEFAULT 0', 'duty_sent INT NOT NULL DEFAULT 0'] as $col) {
+            try { db()->exec('ALTER TABLE bookings ADD COLUMN ' . $col); } catch (Throwable $e) { /* already there */ }
+        }
+        // Do not ask for feedback on events that ended before this version
+        try { q("UPDATE bookings SET fb_asked = 1 WHERE bdate < ?", [date('Y-m-d')]); } catch (Throwable $e) { }
+    }
+    // Further migrations: if ($current < 5) { ... } – keep each step idempotent.
     if ($current < SCHEMA_VERSION) {
         set_setting('schema_version', (string)SCHEMA_VERSION);
     }

@@ -71,6 +71,41 @@ const MAIL_TEMPLATES = [
         'body' => "Az alábbi foglalást lemondták:\n\n{foglalas}",
         'button' => '',
     ],
+    'napi_feladat' => [
+        'label' => 'Napi feladatlista – a felelősöknek',
+        'to' => 'A szolgáltatások felelőseinek, reggel, ha aznap feladatuk van',
+        'subject' => 'Mai feladatok – {datum_rovid} ({darab} rendezvény)',
+        'body' => "Jó reggelt!\n\nA mai rendezvényekhez az alábbiakra lesz szükség:\n\n{lista}\n\n{gomb}",
+        'button' => 'Napi lista megnyitása',
+    ],
+    'feladat_uj' => [
+        'label' => 'Új feladat mára – a felelősöknek',
+        'to' => 'A felelősöknek, ha a reggeli lista után engedélyeznek egy mai rendezvényt',
+        'subject' => 'Új feladat ma – {terem}, {kezdes}',
+        'body' => "Ma engedélyeztek egy rendezvényt, amelyhez rád is szükség lesz:\n\n{lista}",
+        'button' => '',
+    ],
+    'feladat_elmarad' => [
+        'label' => 'Mai rendezvény elmarad – a felelősöknek',
+        'to' => 'A felelősöknek, ha egy mai, már kiküldött rendezvényt lemondanak',
+        'subject' => 'Elmarad – {terem}, {kezdes}',
+        'body' => "A mai alábbi rendezvény **elmarad**, a hozzá tartozó feladattal nem kell készülni:\n\n{foglalas}",
+        'button' => '',
+    ],
+    'visszajelzes' => [
+        'label' => 'Hogy sikerült? – a bejelentőnek',
+        'to' => 'A bejelentőnek, a rendezvény vége után',
+        'subject' => 'Hogy sikerült? – {esemeny}',
+        'body' => "Kedves {nev}!\n\nVéget ért a rendezvényed ({terem}, {datum_rovid} {kezdes}). Kérjük, pár kattintással jelezd, megtartottátok-e, és volt-e gond a teremmel vagy a technikával. Ezzel segítesz, hogy legközelebb minden rendben legyen.\n\n{gomb}",
+        'button' => 'Visszajelzés küldése',
+    ],
+    'hibajelzes' => [
+        'label' => 'Probléma a teremben – az adminoknak',
+        'to' => 'A visszajelzések címzettjeinek, ha a bejelentő problémát jelzett',
+        'subject' => 'Probléma jelezve – {terem}, {datum_rovid}',
+        'body' => "**{nev}** problémát jelzett a(z) „{esemeny}” rendezvény után.\n\nTerem: {terem}, {datum} {kezdes}–{befejezes}\n\nProbléma: **{problemak}**\n\nMegjegyzés: {megjegyzes}\n\n{gomb}",
+        'button' => 'Foglalás megnyitása',
+    ],
     'meghivo' => [
         'label' => 'Meghívó új felhasználónak',
         'to' => 'Az új felhasználónak, amikor az admin létrehozza',
@@ -92,7 +127,7 @@ const MAIL_PLACEHOLDERS = [
     '{datum}' => 'dátum napnévvel', '{datum_rovid}' => 'rövid dátum (dec. 14.)', '{kezdes}' => 'kezdés', '{befejezes}' => 'befejezés',
     '{letszam}' => 'létszám', '{azonosito}' => 'foglalási azonosító', '{jovahagyo}' => 'Hivatalvezető / Sajtóosztály',
     '{telefon}' => 'telefonszám', '{email}' => 'e-mail cím', '{indoklas}' => 'elutasítás indoka', '{tipus}' => 'új / módosított / ismétlődő',
-    '{alkalmak}' => 'sorozat dátumai', '{alkalmak_szama}' => 'sorozat alkalmainak száma', '{valtozasok}' => 'módosított adatok (módosításnál)', '{foglalas}' => 'a foglalás adatai dobozban', '{gomb}' => 'a gomb (link)',
+    '{alkalmak}' => 'sorozat dátumai', '{alkalmak_szama}' => 'sorozat alkalmainak száma', '{valtozasok}' => 'módosított adatok (módosításnál)', '{foglalas}' => 'a foglalás adatai dobozban', '{lista}' => 'feladatlista (napi listánál)', '{darab}' => 'rendezvények száma (napi listánál)', '{problemak}' => 'jelzett problémák', '{megjegyzes}' => 'visszajelzés megjegyzése', '{gomb}' => 'a gomb (link)',
 ];
 
 function tpl_get(string $key): array
@@ -124,15 +159,18 @@ function tpl_vars_from_booking(array $b): array
 function tpl_render(string $key, array $vars, ?array $b = null, string $buttonUrl = '', ?array $override = null): array
 {
     $t = $override ?? tpl_get($key);
+    $list = (string)($vars['{lista}'] ?? ''); unset($vars['{lista}']);
     $subject = strtr($t['subject'], array_map('strval', $vars));
-    $text = strtr($t['body'], array_map('strval', $vars + ['{foglalas}' => "\x01", '{gomb}' => "\x02"]));
+    $text = strtr($t['body'], array_map('strval', $vars + ['{foglalas}' => "\x01", '{gomb}' => "\x02", '{lista}' => "\x03"]));
     $html = '';
     foreach (preg_split('/\R{2,}/', trim($text)) as $para) {
         $para = trim($para);
         if ($para === "\x01") { $html .= $b ? mail_booking_box($b) : ''; continue; }
+        if ($para === "\x03") { $html .= $list; continue; }
         if ($para === "\x02") { $html .= ($buttonUrl && $t['button'] !== '') ? '<p>' . mail_button($buttonUrl, $t['button']) . '</p>' : ''; continue; }
         $p = nl2br(e($para));
         $p = preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', $p);
+        $p = str_replace("\x03", $list, $p);
         $p = str_replace(["\x01", "\x02"], [$b ? mail_booking_box($b) : '', ($buttonUrl && $t['button'] !== '') ? mail_button($buttonUrl, $t['button']) : ''], $p);
         $html .= '<p>' . $p . '</p>';
     }
@@ -146,5 +184,15 @@ function tpl_sample_booking(): array
         'bdate' => date('Y-m-d', strtotime('+7 days')), 'start_time' => '10:00', 'end_time' => '12:00', 'headcount' => 40,
         'contact_name' => 'Kovács Anna', 'phone' => '+36 1 441 0000', 'email' => 'anna.kovacs@pelda.hu',
         'services' => 'hang,kivetito', 'reject_reason' => 'A terem erre az időpontra már foglalt.',
+    ];
+}
+
+function tpl_sample_vars(array $sb): array
+{
+    $b2 = ['bdate' => date('Y-m-d'), 'start_time' => '14:00', 'end_time' => '15:30', 'room_name' => '661 – Sajtóterem', 'title' => 'Sajtótájékoztató', 'headcount' => 25, 'services' => 'hang,video', 'other_needs' => '2 asztali mikrofon az elnökségi asztalra', 'contact_name' => 'Nagy Péter', 'phone' => '+36 1 441 0001'] + $sb;
+    return tpl_vars_from_booking($sb) + [
+        '{tipus}' => 'Új rendezvénybejelentő', '{alkalmak}' => hu_short($sb['bdate']) . ', ' . hu_short(date('Y-m-d', strtotime($sb['bdate'] . ' +7 days'))), '{alkalmak_szama}' => '2',
+        '{valtozasok}' => 'létszám, kezdés', '{darab}' => '2', '{lista}' => duty_list_html([$sb, $b2]),
+        '{problemak}' => 'Kivetítő / prezentáció', '{megjegyzes}' => 'A projektor nem kapcsolt be, laptopról kellett vetíteni.',
     ];
 }
