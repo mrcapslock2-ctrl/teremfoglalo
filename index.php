@@ -288,7 +288,7 @@ case 'admin':
     view('admin', ['me' => $me, 'list' => $list, 'sel' => $sel, 'logs' => $sel ? booking_logs((int)$sel['id']) : [], 'rooms' => rooms(false)], 'Összes foglalás');
     break;
 
-// ---------- Approvals (Hivatalvezető / Sajtóosztály) ----------
+// ---------- Approvals (Hivatalvezetés / Sajtóosztály) ----------
 case 'approvals':
     $me = require_role('can_approve');
     $roomIds = approvable_room_ids($me) ?: [0];

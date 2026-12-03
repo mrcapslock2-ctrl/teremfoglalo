@@ -4,7 +4,7 @@
 
 - **Naptár:** heti nézet termenként. A munkatárs mások foglalásából csak annyit lát, hogy „Foglalt”, a sajátjait pedig névvel.
 - **Rendezvénybejelentő:** a szervező, a kapcsolattartó és a beléptetést intéző adatait a profilból tölti ki. A rendszer elkészíti a hivatalos PDF nyomtatványt a kért termek és szolgáltatások aláhúzásával.
-- **Jóváhagyás termenként:** a Konferenciaterem és a 374-es terem kérelmeit a Hivatalvezető, a 661-es és a 742-es teremét a Sajtóosztály bírálja el. Ez a Termek oldalon módosítható. Van csoportos engedélyezés, indokolt elutasítás, ütközésjelzés és visszavonás.
+- **Jóváhagyás termenként:** a Konferenciaterem és a 374-es terem kérelmeit a Hivatalvezetés, a 661-es és a 742-es teremét a Sajtóosztály bírálja el. Ez a Termek oldalon módosítható. Van csoportos engedélyezés, indokolt elutasítás, ütközésjelzés és visszavonás.
 - **Értesítések:** e-mail (a PDF-fel) és push értesítés (telefonon és gépen) új kérelemről, valamint döntésről.
 - **Admin:** az összes foglalás (ki rögzítette és mikor), CSV export, felhasználók meghívása, termek kezelése.
 - **Főadmin:** beállítások (levelezés, címzettek), valamint **oldalfrissítés .zip feltöltésével** automatikus mentéssel és visszaállítással.

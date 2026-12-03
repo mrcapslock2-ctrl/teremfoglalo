@@ -146,7 +146,7 @@ const MAIL_TEMPLATES = [
 const MAIL_PLACEHOLDERS = [
     '{nev}' => 'a bejelentő / felhasználó neve', '{esemeny}' => 'a rendezvény megnevezése', '{terem}' => 'a terem neve',
     '{datum}' => 'dátum napnévvel', '{datum_rovid}' => 'rövid dátum (dec. 14.)', '{kezdes}' => 'kezdés', '{befejezes}' => 'befejezés',
-    '{letszam}' => 'létszám', '{azonosito}' => 'foglalási azonosító', '{jovahagyo}' => 'Hivatalvezető / Sajtóosztály',
+    '{letszam}' => 'létszám', '{azonosito}' => 'foglalási azonosító', '{jovahagyo}' => 'Hivatalvezetés / Sajtóosztály',
     '{telefon}' => 'telefonszám', '{email}' => 'e-mail cím', '{indoklas}' => 'elutasítás indoka', '{tipus}' => 'új / módosított / ismétlődő',
     '{alkalmak}' => 'sorozat dátumai', '{alkalmak_szama}' => 'sorozat alkalmainak száma', '{valtozasok}' => 'módosított adatok (módosításnál)', '{foglalas}' => 'a foglalás adatai dobozban', '{lista}' => 'feladatlista (napi listánál)', '{darab}' => 'rendezvények száma (napi listánál)', '{problemak}' => 'jelzett problémák', '{megjegyzes}' => 'visszajelzés megjegyzése', '{lejar}' => 'előfoglalás lejárata', '{gomb}' => 'a gomb (link)',
 ];

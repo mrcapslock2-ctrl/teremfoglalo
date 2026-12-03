@@ -217,7 +217,7 @@ function generate_booking_pdf(array $b): string
     // Engedélyező
     $pdf->f(); $pdf->ink();
     $pdf->Text($lx1, $sy - 46, 'A rendezvényt engedélyezem.');
-    $role = APPROVER_ROLES[$b['approver_role'] ?? ''] ?? 'Hivatalvezető';
+    $role = APPROVER_ROLES[$b['approver_role'] ?? ''] ?? 'Hivatalvezetés';
     if ($b['status'] === 'approved') {
         $pdf->f('I', 8.5); $pdf->ink(21, 92, 59);
         $pdf->centerText('Elektronikusan engedélyezve: ' . hu_dt($b['decided_at']), $lx1, $lx2, $sy - 20);

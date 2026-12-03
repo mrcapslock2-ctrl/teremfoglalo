@@ -23,14 +23,14 @@ const PDF_ROOM_OPTIONS = [
 const ROLES = [
     'user' => 'Munkatárs',
     'admin' => 'Admin',
-    'hv' => 'Hivatalvezető',
+    'hv' => 'Hivatalvezetés',
     'sajto' => 'Sajtóosztály',
     'superadmin' => 'Főadmin',
 ];
 
 /** Who approves a room's bookings (rooms.approver_role). */
 const APPROVER_ROLES = [
-    'hv' => 'Hivatalvezető',
+    'hv' => 'Hivatalvezetés',
     'sajto' => 'Sajtóosztály',
 ];
 
