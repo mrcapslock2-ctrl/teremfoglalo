@@ -18,7 +18,7 @@ fi
 
 mkdir -p "$DEST/www"
 cp "$SRC/deploy/docker/Dockerfile" "$SRC/deploy/docker/docker-compose.yml" "$DEST/"
-tar -C "$SRC" --exclude=deploy -cf - . | tar -C "$DEST/www" -xf -
+tar -C "$SRC" --exclude=deploy --exclude=.git --exclude=.gitignore --exclude=README.md -cf - . | tar -C "$DEST/www" -xf -
 mkdir -p "$DEST/www/data" "$DEST/www/backups"
 printf "<?php\n// Frakció beállítások – a frissítések ezt a fájlt nem írják felül.\nreturn ['db' => ['driver' => 'sqlite'], 'base_url' => 'https://%s'];\n" "$DOMAIN" > "$DEST/www/config.php"
 chown -R 33:33 "$DEST/www"
