@@ -14,7 +14,6 @@ $light = fn($c) => 'color-mix(in srgb, ' . $c . ' 55%, white)';
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="60">
 <title>Mai események – Teremfoglaló</title>
 <style>
 html,body{margin:0;height:100%;background:#0A1A33;overflow:hidden}
@@ -55,10 +54,27 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-seri
 .ev.dim .t,.ev.dim .n{color:#DCE4F2}.ev.dim .t{font-size:28px}.ev.dim .n{font-size:24px}
 .empty{font-size:24px;color:#6F82A6;padding:12px 0}
 .nohero{background:#102544;border-radius:28px;padding:48px;font-size:40px;color:#9FB0CC}
+/* Busy room: red "turn signal" blink, about once a second */
+.room.is-busy{background:#3A1222;border-top-color:#FF4D4D!important;animation:busyglow 1.1s steps(1,end) infinite}
+.room.is-busy .badge{background:#E02424;color:#fff;animation:blink 1.1s steps(1,end) infinite}
+.room.is-busy .rn::before{content:"";display:inline-block;width:18px;height:18px;border-radius:50%;background:#FF4D4D;margin-right:14px;vertical-align:middle;animation:blink 1.1s steps(1,end) infinite;box-shadow:0 0 18px #FF4D4D}
+@keyframes blink{0%{opacity:1}50%{opacity:.15}}
+@keyframes busyglow{0%{box-shadow:0 0 0 4px #FF4D4D,0 0 40px rgba(255,77,77,.55)}50%{box-shadow:0 0 0 4px rgba(255,77,77,.25),0 0 0 rgba(255,77,77,0)}}
+/* Ticker */
+#stage.has-ticker{gap:28px;padding-bottom:0}
+#stage.has-ticker .hero{padding:32px 44px;gap:14px}
+#stage.has-ticker .title{font-size:64px}
+#stage.has-ticker .room{padding:22px 28px}
+.ticker{height:76px;margin:0 -64px;background:#F28C28;color:#0F2342;display:flex;align-items:center;overflow:hidden;position:relative;flex-shrink:0}
+.ticker .tag{position:relative;z-index:2;height:100%;display:flex;align-items:center;gap:12px;padding:0 28px 0 64px;background:#0F2342;color:#F28C28;font-size:26px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.ticker .track{display:flex;white-space:nowrap;animation:tick linear infinite;will-change:transform}
+.ticker .track span{font-size:32px;font-weight:700;padding-right:120px}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.room.is-busy,.room.is-busy .badge,.room.is-busy .rn::before{animation:none}}
 </style>
 </head>
 <body>
-<div id="stage">
+<div id="stage" class="<?= $ticker !== '' ? 'has-ticker' : '' ?>">
   <div class="hd">
     <div class="brand"><span class="logo"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#0F2342" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span>Mai események</div>
     <div><div class="clock" id="clock"><?= date('H:i', $now) ?></div><div class="date"><?= e(hu_date(date('Y-m-d', $now))) ?></div></div>
@@ -81,7 +97,7 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-seri
       <?php endif; ?>
       <section class="rooms">
         <?php foreach ($roomsState as $r): ?>
-        <div class="room" style="border-top-color:<?= e($light($r['color'])) ?>">
+        <div class="room<?= $r['free'] ? '' : ' is-busy' ?>" style="border-top-color:<?= e($light($r['color'])) ?>">
           <div class="row"><span class="rn"><?= e($r['name']) ?></span><span class="badge <?= $r['free'] ? 'free' : 'busy' ?>"><?= $r['free'] ? 'Szabad' : 'Foglalt' ?></span></div>
           <div class="l1"><?= e($r['line1']) ?></div>
           <div class="l2"><?= e($r['line2']) ?></div>
@@ -103,6 +119,12 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-seri
       <?php endif; ?>
     </aside>
   </div>
+  <?php if ($ticker !== ''): ?>
+  <div class="ticker" aria-label="Közlemény">
+    <div class="tag"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F28C28" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1zM15 9a3 3 0 010 6M18 6a7 7 0 010 12"/></svg>Fontos</div>
+    <div class="track" id="track" data-text="<?= e($ticker) ?>"><span><?= e($ticker) ?></span><span><?= e($ticker) ?></span></div>
+  </div>
+  <?php endif; ?>
 </div>
 <script>
 (function () {
@@ -116,6 +138,21 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-seri
   window.addEventListener('resize', fit); fit();
   var c = document.getElementById('clock');
   setInterval(function () { var d = new Date(); c.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }, 5000);
+  var tr = document.getElementById('track');
+  function speed(t) { if (t) t.style.animationDuration = Math.max(12, t.scrollWidth / 2 / 140) + 's'; }
+  speed(tr);
+  // Refresh the content every minute without restarting the ticker
+  setInterval(function () {
+    fetch(location.href, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (h) {
+      if (!h) return;
+      var d = new DOMParser().parseFromString(h, 'text/html');
+      var nm = d.querySelector('.main'), om = document.querySelector('.main');
+      if (nm && om) om.replaceWith(nm);
+      var ns = d.getElementById('stage'), nt = d.getElementById('track');
+      if (ns && !!nt !== !!tr) { location.reload(); return; }
+      if (nt && tr && nt.getAttribute('data-text') !== tr.getAttribute('data-text')) { tr.replaceWith(nt); tr = nt; speed(tr); }
+    }).catch(function () {});
+  }, 60000);
   document.addEventListener('dblclick', function () { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {}); });
 })();
 </script>

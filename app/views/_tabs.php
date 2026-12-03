@@ -1,7 +1,7 @@
 <?php
 $tabs = [];
 if (is_superadmin($me)) $tabs[] = ['settings', 'Általános'];
-if (is_admin($me)) $tabs[] = ['users', 'Felhasználók'];
+if (is_admin($me)) { $tabs[] = ['users', 'Felhasználók']; $tabs[] = ['display_settings', 'Kijelző']; }
 if (is_superadmin($me)) { $tabs[] = ['updates', 'Oldal frissítése']; $tabs[] = ['preview', 'Nézet szerepkörönként']; }
 $cur = get('r');
 ?>

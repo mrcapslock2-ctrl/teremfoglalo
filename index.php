@@ -360,6 +360,18 @@ case 'push_test':
     flash('Teszt értesítés elküldve.');
     redirect(url('profile'));
 
+// ---------- Kijelző beállítások (hírszalag) ----------
+case 'display_settings':
+    $me = require_role('is_admin');
+    if ($method === 'POST') {
+        set_setting('ticker_text', mb_substr(post('ticker_text'), 0, 1000));
+        set_setting('ticker_on', post('ticker_on') === '1' ? '1' : '0');
+        flash('Mentve. A kijelző egy percen belül átveszi.');
+        redirect(url('display_settings'));
+    }
+    view('display_settings', ['me' => $me], 'Kijelző');
+    break;
+
 // ---------- Szerepkör-előnézet ----------
 case 'preview':
     $me = require_role('is_superadmin');
@@ -516,6 +528,7 @@ case 'display':
         $roomsState[] = ['name' => $rm['name'], 'color' => $rm['color'], 'free' => !$cur, 'line1' => $l1, 'line2' => $l2];
     }
     $today = $todayList;
+    $ticker = setting('ticker_on', '0') === '1' ? trim(preg_replace('/\s*\R\s*/u', '   •   ', (string)setting('ticker_text', ''))) : '';
     require APP_DIR . '/views/display.php';
     exit;
 

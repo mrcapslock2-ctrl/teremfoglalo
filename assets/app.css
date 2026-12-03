@@ -169,3 +169,6 @@ details ol{margin:8px 0 0;padding-left:20px;line-height:1.6}
 .rolegrid .card{display:flex;flex-direction:column}
 .preview-banner{background:#7A3A05;color:#fff}
 .preview-banner .btn{background:#fff}
+.tickerprev{display:flex;align-items:center;gap:0;border-radius:10px;overflow:hidden;background:#F28C28;color:#0F2342;font-weight:700;min-height:44px}
+.tickerprev .tag{background:#0F2342;color:#F28C28;padding:12px 16px;font-size:13px;letter-spacing:.06em}
+.tickerprev .txt{padding:0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

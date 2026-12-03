@@ -13,7 +13,7 @@ if ($me) {
     if (is_staff($me)) $nav[] = ['admin', 'Összes foglalás'];
     if (is_admin($me)) { $nav[] = ['rooms', 'Termek']; $nav[] = ['settings', 'Beállítások']; }
 }
-$isActive = fn($r) => $active === $r || ($r === '' && $active === 'calendar') || ($r === 'settings' && in_array($active, ['users', 'updates', 'preview'], true));
+$isActive = fn($r) => $active === $r || ($r === '' && $active === 'calendar') || ($r === 'settings' && in_array($active, ['users', 'updates', 'preview', 'display_settings'], true));
 ?><!doctype html>
 <html lang="hu">
 <head>
