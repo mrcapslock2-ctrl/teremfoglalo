@@ -1,14 +1,26 @@
 {
+  "id": "./?app=teremfoglalo",
   "name": "Teremfoglaló",
   "short_name": "Teremfoglaló",
-  "start_url": "index.php",
+  "description": "Tárgyalók és termek foglalása, rendezvénybejelentő.",
+  "start_url": "index.php?src=app",
   "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#0F2342",
   "theme_color": "#0F2342",
   "lang": "hu",
+  "dir": "ltr",
+  "categories": ["productivity", "business"],
   "icons": [
-    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Új foglalás", "short_name": "Új foglalás", "url": "index.php?r=new&src=app", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Naptár", "url": "index.php?r=calendar&src=app", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Foglalásaim", "url": "index.php?r=my&src=app", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }] }
   ]
 }

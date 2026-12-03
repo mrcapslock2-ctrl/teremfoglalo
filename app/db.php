@@ -62,7 +62,7 @@ function update(string $table, array $data, string $where, array $wp = []): void
 
 function setting(string $key, ?string $default = null): ?string
 {
-    static $cache = null;
+    $cache = &$GLOBALS['__settings_cache'];
     if ($cache === null) {
         $cache = [];
         try {
@@ -79,6 +79,7 @@ function set_setting(string $key, string $value): void
     } else {
         q('INSERT INTO settings (k, v) VALUES (?, ?)', [$key, $value]);
     }
+    if (isset($GLOBALS['__settings_cache'])) $GLOBALS['__settings_cache'][$key] = $value;
 }
 
 /** Creates tables and runs migrations. Safe to run repeatedly (also after an update). */
@@ -157,6 +158,27 @@ function migrate(): void
             auth {$s(100)} NOT NULL,
             created_at {$s(19)} NOT NULL
         )$engine",
+        "CREATE TABLE IF NOT EXISTS blackouts (
+            id $id,
+            room_id INT NULL,
+            date_from {$s(10)} NOT NULL,
+            date_to {$s(10)} NOT NULL,
+            time_from {$s(5)} NULL,
+            time_to {$s(5)} NULL,
+            reason {$s()} NOT NULL DEFAULT '',
+            show_on_display INT NOT NULL DEFAULT 1,
+            created_by INT NULL,
+            created_at {$s(19)} NOT NULL
+        )$engine",
+        "CREATE TABLE IF NOT EXISTS audit_log (
+            id $id,
+            user_id INT NULL,
+            user_name {$s()} NOT NULL DEFAULT '',
+            action {$s(60)} NOT NULL,
+            detail TEXT,
+            ip {$s(60)} NOT NULL DEFAULT '',
+            created_at {$s(19)} NOT NULL
+        )$engine",
         "CREATE TABLE IF NOT EXISTS updates (
             id $id,
             version {$s(50)} NOT NULL,
@@ -199,4 +221,5 @@ function seed_defaults(): void
         }
     }
     if (setting('min_workdays') === null) set_setting('min_workdays', '5');
+    if (setting('block_holidays') === null) set_setting('block_holidays', '1');
 }

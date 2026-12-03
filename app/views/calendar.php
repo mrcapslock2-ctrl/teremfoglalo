@@ -72,12 +72,26 @@ $toMin = fn($t) => (int)substr($t, 0, 2) * 60 + (int)substr($t, 3, 2);
         <div class="cal-hours">
           <?php for ($h = $H0; $h < $H1; $h++): ?><div style="height: <?= $PX ?>px"><?= $h ?>:00</div><?php endfor; ?>
         </div>
-        <?php foreach ($days as $i => $d): $today = $d === date('Y-m-d'); ?>
+        <?php foreach ($days as $i => $d): $today = $d === date('Y-m-d'); $hol = holiday_name($d); ?>
         <div class="cal-day">
-          <div class="cal-dhead <?= $today ? 'today' : '' ?>">
+          <div class="cal-dhead <?= $today ? 'today' : '' ?> <?= $hol ? 'holiday' : '' ?>">
             <span><?= e(mb_strtoupper(HU_DAYS[(int)date('w', strtotime($d))])) ?></span>
             <strong><?= e(hu_short($d)) ?></strong>
           </div>
+          <?php
+            $blocks = [];
+            if ($hol) $blocks[] = ['top' => 0, 'h' => ($H1 - $H0) * $PX - 3, 'txt' => 'Munkaszüneti nap: ' . $hol];
+            foreach (blackouts_on($d, $roomId) as $bo) {
+                if ($bo['time_from']) {
+                    $t1 = max(0, ($toMin($bo['time_from']) - $H0 * 60)) * $PX / 60;
+                    $t2 = min(($H1 - $H0) * 60, $toMin($bo['time_to']) - $H0 * 60) * $PX / 60;
+                    if ($t2 > $t1) $blocks[] = ['top' => $t1, 'h' => $t2 - $t1 - 3, 'txt' => ($bo['reason'] ?: 'Nem foglalható') . ' (' . $bo['time_from'] . '–' . $bo['time_to'] . ')'];
+                } else {
+                    $blocks[] = ['top' => 0, 'h' => ($H1 - $H0) * $PX - 3, 'txt' => 'Nem foglalható: ' . ($bo['reason'] ?: '')];
+                }
+            }
+          ?>
+          <?php foreach ($blocks as $bl): ?><div class="cal-block" style="top: <?= 52 + $bl['top'] ?>px; height: <?= $bl['h'] ?>px"><?= e($bl['txt']) ?></div><?php endforeach; ?>
           <a class="cal-body" href="<?= e(url('new', ['room' => $roomId, 'date' => $d])) ?>" aria-label="Foglalás erre a napra: <?= e(hu_date($d)) ?>" style="background-size: 100% <?= $PX ?>px"></a>
           <?php foreach ($byDay[$d] ?? [] as $ev):
               $own = (int)$ev['user_id'] === (int)$me['id'];

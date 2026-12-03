@@ -53,11 +53,13 @@ case 'login':
             $u = q1("SELECT * FROM users WHERE email = ? AND status = 'active'", [mb_strtolower(post('email'))]);
             if ($u && $u['password_hash'] && password_verify(post('password'), $u['password_hash'])) {
                 login_user($u);
+                audit('login', '', $u);
                 $to = $_SESSION['after_login'] ?? url();
                 unset($_SESSION['after_login']);
                 redirect(is_string($to) && str_contains($to, 'index.php') ? $to : url());
             }
             login_throttle(true);
+            audit('login_failed', 'E-mail: ' . mb_substr(post('email'), 0, 100), null);
             $error = 'Hibás e-mail cím vagy jelszó.';
         }
     }
@@ -65,7 +67,7 @@ case 'login':
     break;
 
 case 'logout':
-    if ($method === 'POST') { $_SESSION = []; session_destroy(); }
+    if ($method === 'POST') { if (current_user()) audit('logout'); $_SESSION = []; session_destroy(); }
     redirect(url('login'));
 
 case 'forgot':
@@ -75,8 +77,8 @@ case 'forgot':
         if ($u) {
             [$tok, $exp] = new_token();
             update('users', ['token' => $tok, 'token_expires' => date('Y-m-d H:i:s', strtotime('+2 hours'))], 'id = ?', [$u['id']]);
-            send_mail($u['email'], 'Új jelszó beállítása', '<p>Kedves ' . e($u['contact_name']) . '!</p><p>Új jelszót kértél a Teremfoglalóhoz.</p><p>'
-                . mail_button(abs_url('invite', ['t' => $tok]), 'Új jelszó beállítása') . '</p><p style="font-size:13px;color:#5A6070">A link 2 óráig érvényes. Ha nem te kérted, hagyd figyelmen kívül.</p>');
+            audit('password_reset', '', $u);
+            tpl_mail('jelszo', $u['email'], ['{nev}' => $u['contact_name'], '{email}' => $u['email']], null, abs_url('invite', ['t' => $tok]));
         }
         $sent = true;
     }
@@ -99,6 +101,7 @@ case 'invite':
         if (!$errors) {
             update('users', $data + ['password_hash' => password_hash(post('password'), PASSWORD_DEFAULT), 'status' => 'active', 'token' => null, 'token_expires' => null], 'id = ?', [$u['id']]);
             login_user(q1('SELECT * FROM users WHERE id = ?', [$u['id']]));
+            audit('invite_accepted', $u['status'] === 'active' ? 'Új jelszó beállítva' : 'Meghívó elfogadva', $u);
             flash('Fiókod aktív. Üdv a Teremfoglalóban!');
             redirect(url());
         }
@@ -150,6 +153,7 @@ case 'new':
         [$data, $errors] = validate_booking($in, $me);
         if (!$errors && $edit) {
             update_booking((int)$edit['id'], $data, $me);
+            audit('booking_modified', $edit['ref'] . ' – ' . $data['title']);
             flash('A foglalást módosítottad. Újra jóváhagyásra került, a jóváhagyó értesítést kapott.');
             redirect(url('booking', ['id' => $edit['id']]));
         }
@@ -162,11 +166,13 @@ case 'new':
             if ($repeat === 'none') {
                 $id = create_booking($data, $me);
                 $b = booking($id);
+                audit('booking_created', $b['ref'] . ' – ' . $b['title'] . ' (' . $b['room_name'] . ', ' . $b['bdate'] . ' ' . $b['start_time'] . ')');
                 try { generate_booking_pdf($b); } catch (Throwable $e) { app_log('PDF hiba: ' . $e->getMessage()); }
                 try { notify_new_booking($b); } catch (Throwable $e) { app_log('Értesítés hiba: ' . $e->getMessage()); }
                 redirect(url('booking', ['id' => $id, 'new' => 1]));
             }
             [$ids, $skipped] = create_series($data, $me, $repeat === 'weekly' ? 7 : 14, $until);
+            if ($ids) audit('booking_series', $data['title'] . ' – ' . count($ids) . ' alkalom, ' . $data['bdate'] . '-tól');
             if (!$ids) {
                 $errors[] = 'Egyik alkalom sem foglalható, mert mindegyik ütközik egy engedélyezett foglalással.';
             } else {
@@ -181,7 +187,7 @@ case 'new':
 case 'conflicts':
     require_login();
     $c = conflicts((int)get('room'), get('date'), get('start'), get('end'));
-    json_out(['busy' => count(array_filter($c, fn($x) => $x['status'] === 'approved')) > 0, 'pending' => count(array_filter($c, fn($x) => $x['status'] === 'pending'))]);
+    json_out(['blocked' => blocked_reason((int)get('room'), get('date'), get('start'), get('end')), 'busy' => count(array_filter($c, fn($x) => $x['status'] === 'approved')) > 0, 'pending' => count(array_filter($c, fn($x) => $x['status'] === 'pending'))]);
 
 // ---------- Booking view / PDF ----------
 case 'booking':
@@ -189,7 +195,7 @@ case 'booking':
     $b = booking((int)get('id'));
     if (!$b || ((int)$b['user_id'] !== (int)$me['id'] && !is_staff($me))) { view('message', ['msg' => 'A foglalás nem található.'], 'Nem található'); break; }
     if ($method === 'POST' && post('action') === 'cancel') {
-        if (cancel_booking((int)$b['id'], $me)) flash('A foglalást lemondtad.');
+        if (cancel_booking((int)$b['id'], $me)) { audit('booking_cancelled', $b['ref'] . ' – ' . $b['title']); flash('A foglalást lemondtad.'); }
         redirect(url('booking', ['id' => $b['id']]));
     }
     view('booking', ['me' => $me, 'b' => $b, 'logs' => booking_logs((int)$b['id']), 'isNew' => get('new') === '1'], 'Foglalás ' . $b['ref']);
@@ -224,6 +230,7 @@ case 'admin':
             flash($sent ? 'Visszaigazolás elküldve.' : 'Az e-mail küldése nem sikerült, nézd meg a levelezési beállításokat.', $sent ? 'ok' : 'bad');
         } elseif ($b && post('action') === 'cancel' && is_admin($me)) {
             cancel_booking($id, $me);
+            audit('booking_cancelled', $b['ref'] . ' – ' . $b['title'] . ' (admin)');
             flash('Foglalás lemondva.');
         }
         redirect(url('admin', ['sel' => $id] + array_filter(['room' => get('room'), 'status' => get('status'), 'q' => get('q')])));
@@ -239,6 +246,7 @@ case 'admin':
     if (get('export') === 'csv') {
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="foglalasok-' . date('Ymd') . '.csv"');
+        audit('export', 'Foglalások CSV (' . count($list) . ' sor)');
         $out = fopen('php://output', 'w');
         fwrite($out, "\xEF\xBB\xBF");
         fputcsv($out, ['Azonosító', 'Terem', 'Dátum', 'Kezdés', 'Befejezés', 'Megnevezés', 'Létszám', 'Szervező', 'Kapcsolattartó', 'Telefon', 'E-mail', 'Beléptetés', 'Szolgáltatások', 'Egyéb', 'Állapot', 'Rögzítette', 'Rögzítve'], ';');
@@ -310,23 +318,28 @@ case 'users':
             if ($act === 'create') {
                 [$tok, $exp] = new_token();
                 $nid = insert('users', $data + ['status' => 'invited', 'token' => $tok, 'token_expires' => $exp, 'created_by' => $me['id'], 'created_at' => now()]);
+                audit('user_created', $data['contact_name'] . ' <' . $data['email'] . '>, ' . ROLES[$data['role']]);
                 $ok = send_invite(q1('SELECT * FROM users WHERE id = ?', [$nid]));
                 flash($ok ? 'Felhasználó létrehozva, a meghívót elküldtük.' : 'Felhasználó létrehozva, de a meghívó e-mail nem ment ki. A meghívó link a felhasználó szerkesztésénél kimásolható.', $ok ? 'ok' : 'bad');
             } elseif ($act === 'save' && $target) {
                 if ((int)$target['id'] === (int)$me['id']) $data['role'] = $me['role'];
                 update('users', $data, 'id = ?', [$id]);
+                audit('user_updated', $data['contact_name'] . ' <' . $data['email'] . '>' . ($target['role'] !== $data['role'] ? ', szerepkör: ' . ROLES[$target['role']] . ' → ' . ROLES[$data['role']] : ''));
                 flash('Mentve.');
             } elseif ($act === 'resend' && $target && $target['status'] === 'invited') {
                 [$tok, $exp] = new_token();
                 update('users', ['token' => $tok, 'token_expires' => $exp], 'id = ?', [$id]);
                 $ok = send_invite(q1('SELECT * FROM users WHERE id = ?', [$id]));
+                audit('invite_resent', $target['email']);
                 flash($ok ? 'Meghívó újraküldve.' : 'Az e-mail küldése nem sikerült.', $ok ? 'ok' : 'bad');
             } elseif ($act === 'disable' && $target && (int)$target['id'] !== (int)$me['id']) {
                 update('users', ['status' => 'disabled'], 'id = ?', [$id]);
+                audit('user_disabled', $target['contact_name'] . ' <' . $target['email'] . '>');
                 q('DELETE FROM push_subs WHERE user_id = ?', [$id]);
                 flash('Felhasználó letiltva. Korábbi foglalásai megmaradnak.');
             } elseif ($act === 'enable' && $target) {
                 update('users', ['status' => $target['password_hash'] ? 'active' : 'invited'], 'id = ?', [$id]);
+                audit('user_enabled', $target['contact_name'] . ' <' . $target['email'] . '>');
                 flash('Felhasználó újra engedélyezve.');
             }
             redirect(url('users'));
@@ -340,6 +353,30 @@ case 'users':
 // ---------- Rooms ----------
 case 'rooms':
     $me = require_role('is_admin');
+    if ($method === 'POST' && post('action') === 'blackout_add') {
+        $df = post('date_from'); $dt = post('date_to') ?: $df;
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $df) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dt) || $dt < $df) { flash('Adj meg érvényes kezdő és záró dátumot.', 'bad'); redirect(url('rooms')); }
+        $tf = preg_match('/^\d{2}:\d{2}$/', post('time_from')) ? post('time_from') : null;
+        $tt = preg_match('/^\d{2}:\d{2}$/', post('time_to')) ? post('time_to') : null;
+        if (($tf xor $tt) || ($tf && $tt <= $tf)) { flash('Az időszaknál add meg a kezdés és a befejezés idejét is (vagy hagyd üresen az egész napot).', 'bad'); redirect(url('rooms')); }
+        $rid = (int)post('room_id') ?: null;
+        insert('blackouts', ['room_id' => $rid, 'date_from' => $df, 'date_to' => $dt, 'time_from' => $tf, 'time_to' => $tt, 'reason' => mb_substr(post('reason'), 0, 200), 'show_on_display' => post('show_on_display') === '1' ? 1 : 0, 'created_by' => $me['id'], 'created_at' => now()]);
+        $clash = (int)qv("SELECT COUNT(*) FROM bookings WHERE status IN ('pending','approved') AND bdate BETWEEN ? AND ?" . ($rid ? ' AND room_id = ?' : ''), array_merge([$df, $dt], $rid ? [$rid] : []));
+        audit('blackout_added', ($rid ? room($rid)['name'] : 'Minden terem') . " $df – $dt" . ($tf ? " $tf–$tt" : '') . ': ' . post('reason'));
+        flash('Tiltott időszak felvéve.' . ($clash ? " Figyelem: erre az időszakra már $clash foglalás van, ezeket nézd át (Összes foglalás)." : ''), $clash ? 'bad' : 'ok');
+        redirect(url('rooms'));
+    }
+    if ($method === 'POST' && post('action') === 'blackout_delete') {
+        $b = q1('SELECT * FROM blackouts WHERE id = ?', [(int)post('id')]);
+        if ($b) { q('DELETE FROM blackouts WHERE id = ?', [$b['id']]); audit('blackout_deleted', $b['date_from'] . ' – ' . $b['date_to'] . ': ' . $b['reason']); flash('Tiltott időszak törölve.'); }
+        redirect(url('rooms'));
+    }
+    if ($method === 'POST' && post('action') === 'holidays') {
+        set_setting('block_holidays', post('block_holidays') === '1' ? '1' : '0');
+        audit('settings', 'Munkaszüneti napok tiltása: ' . (post('block_holidays') === '1' ? 'be' : 'ki'));
+        flash('Mentve.');
+        redirect(url('rooms'));
+    }
     if ($method === 'POST') {
         $data = [
             'name' => post('name'), 'code' => post('code'),
@@ -350,10 +387,11 @@ case 'rooms':
         ];
         if ($data['name'] === '') { flash('A terem neve kötelező.', 'bad'); redirect(url('rooms')); }
         if ((int)post('id')) update('rooms', $data, 'id = ?', [(int)post('id')]); else insert('rooms', $data);
+        audit('room_saved', $data['name'] . ' (jóváhagyó: ' . APPROVER_ROLES[$data['approver_role']] . ', ' . ($data['active'] ? 'foglalható' : 'rejtett') . ')');
         flash('Terem mentve.');
         redirect(url('rooms'));
     }
-    view('rooms', ['me' => $me, 'list' => rooms(false), 'edit' => get('edit') ? room((int)get('edit')) : null], 'Termek');
+    view('rooms', ['me' => $me, 'list' => rooms(false), 'edit' => get('edit') ? room((int)get('edit')) : null, 'blackouts' => blackouts_upcoming(400)], 'Termek');
     break;
 
 // ---------- Profile ----------
@@ -363,9 +401,10 @@ case 'profile':
         if (post('action') === 'password') {
             if (!password_verify(post('old'), (string)$me['password_hash'])) flash('A jelenlegi jelszó hibás.', 'bad');
             elseif (mb_strlen(post('new')) < 8) flash('Az új jelszó legalább 8 karakter legyen.', 'bad');
-            else { update('users', ['password_hash' => password_hash(post('new'), PASSWORD_DEFAULT)], 'id = ?', [$me['id']]); flash('Jelszó módosítva.'); }
+            else { update('users', ['password_hash' => password_hash(post('new'), PASSWORD_DEFAULT)], 'id = ?', [$me['id']]); audit('password'); flash('Jelszó módosítva.'); }
         } else {
             update('users', ['organizer' => post('organizer'), 'contact_name' => post('contact_name') ?: $me['contact_name'], 'phone' => post('phone'), 'entry_name' => post('entry_name')], 'id = ?', [$me['id']]);
+            audit('profile');
             flash('Adataid mentve. A következő bejelentőnél már ezek szerepelnek.');
         }
         redirect(url('profile'));
@@ -408,6 +447,7 @@ case 'display_settings':
     if ($method === 'POST') {
         set_setting('ticker_text', mb_substr(post('ticker_text'), 0, 1000));
         set_setting('ticker_on', post('ticker_on') === '1' ? '1' : '0');
+        audit('ticker', (post('ticker_on') === '1' ? 'BE: ' : 'KI: ') . mb_substr(post('ticker_text'), 0, 300));
         flash('Mentve. A kijelző egy percen belül átveszi.');
         redirect(url('display_settings'));
     }
@@ -445,6 +485,7 @@ case 'stats':
     if (get('export') === 'csv') {
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="statisztika-' . $month . '.csv"');
+        audit('export', 'Statisztika ' . $month);
         $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
         fputcsv($o, ['Teremfoglaló statisztika', $month], ';');
         fputcsv($o, [], ';'); fputcsv($o, ['Terem', 'Foglalások', 'Óra', 'Kihasználtság %'], ';');
@@ -458,6 +499,65 @@ case 'stats':
         exit;
     }
     view('stats', compact('me', 'month', 'rooms', 'people', 'wd', 'svc', 'status', 'capacity', 'workdays', 'appr', 'heads'), 'Statisztika');
+    break;
+
+// ---------- E-mail szövegek ----------
+case 'mail_templates':
+    $me = require_role('is_superadmin');
+    $key = isset(MAIL_TEMPLATES[get('k')]) ? get('k') : array_key_first(MAIL_TEMPLATES);
+    if ($method === 'POST') {
+        $key = isset(MAIL_TEMPLATES[post('k')]) ? post('k') : $key;
+        $act = post('action');
+        if ($act === 'reset') {
+            foreach (['subject', 'body', 'button'] as $f) set_setting('tpl_' . $key . '_' . $f, '');
+            audit('template_saved', MAIL_TEMPLATES[$key]['label'] . ' – visszaállítva alapra');
+            flash('Az alapértelmezett szöveg visszaállítva.');
+        } elseif ($act === 'save' || $act === 'test') {
+            $d = MAIL_TEMPLATES[$key];
+            foreach (['subject', 'body', 'button'] as $f) {
+                $v = trim(str_replace("\r\n", "\n", (string)post($f)));
+                set_setting('tpl_' . $key . '_' . $f, $v === trim($d[$f]) ? '' : mb_substr($v, 0, 5000));
+            }
+            if ($act === 'save') {
+                audit('template_saved', $d['label']);
+                flash('E-mail szöveg elmentve.');
+            } else {
+                $sb = tpl_sample_booking();
+                [$subj, $html] = tpl_render($key, tpl_vars_from_booking($sb) + ['{tipus}' => 'Új rendezvénybejelentő', '{alkalmak}' => 'dec. 14., dec. 21.', '{alkalmak_szama}' => '2'], $sb, abs_url(''));
+                $ok = send_mail($me['email'], '[Próba] ' . $subj, $html);
+                flash($ok ? 'Próba levél elküldve: ' . $me['email'] : 'A küldés nem sikerült.', $ok ? 'ok' : 'bad');
+            }
+        }
+        redirect(url('mail_templates', ['k' => $key]));
+    }
+    $t = tpl_get($key);
+    $sb = tpl_sample_booking();
+    [$pSubject, $pHtml] = tpl_render($key, tpl_vars_from_booking($sb) + ['{tipus}' => 'Új rendezvénybejelentő', '{alkalmak}' => hu_short($sb['bdate']) . ', ' . hu_short(date('Y-m-d', strtotime($sb['bdate'] . ' +7 days'))), '{alkalmak_szama}' => '2'], $sb, '#');
+    view('mail_templates', compact('me', 'key', 't', 'pSubject', 'pHtml'), 'E-mail szövegek');
+    break;
+
+// ---------- Tevékenységnapló ----------
+case 'audit':
+    $me = require_role('is_superadmin');
+    $w = ['1=1']; $p = [];
+    if (get('q') !== '') { $w[] = '(user_name LIKE ? OR detail LIKE ?)'; $qq = '%' . get('q') . '%'; array_push($p, $qq, $qq); }
+    if (get('a') !== '' && isset(AUDIT_LABELS[get('a')])) { $w[] = 'action = ?'; $p[] = get('a'); }
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', get('from'))) { $w[] = 'created_at >= ?'; $p[] = get('from') . ' 00:00:00'; }
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', get('to'))) { $w[] = 'created_at <= ?'; $p[] = get('to') . ' 23:59:59'; }
+    $where = implode(' AND ', $w);
+    if (get('export') === 'csv') {
+        audit('export', 'Tevékenységnapló CSV');
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="tevekenysegnaplo-' . date('Ymd') . '.csv"');
+        $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
+        fputcsv($o, ['Időpont', 'Felhasználó', 'Művelet', 'Részletek', 'IP'], ';');
+        foreach (q("SELECT * FROM audit_log WHERE $where ORDER BY id DESC LIMIT 20000", $p)->fetchAll() as $r) fputcsv($o, [$r['created_at'], $r['user_name'], AUDIT_LABELS[$r['action']] ?? $r['action'], $r['detail'], $r['ip']], ';');
+        exit;
+    }
+    $page = max(1, (int)get('p'));
+    $total = (int)qv("SELECT COUNT(*) FROM audit_log WHERE $where", $p);
+    $rows = q("SELECT * FROM audit_log WHERE $where ORDER BY id DESC LIMIT 100 OFFSET " . (($page - 1) * 100), $p)->fetchAll();
+    view('audit', compact('me', 'rows', 'total', 'page'), 'Tevékenységnapló');
     break;
 
 // ---------- Adatmentés ----------
@@ -474,9 +574,9 @@ case 'data_backup':
     if ($method === 'POST') {
         try {
             $act = post('action');
-            if ($act === 'create') { $n = data_backup_create('manual'); flash('Mentés elkészült: ' . $n); }
-            elseif ($act === 'delete') { @unlink(data_backup_path(post('name'))); flash('Mentés törölve.'); }
-            elseif ($act === 'restore') { data_backup_restore(post('name')); flash('Az adatok visszaállítva. A visszaállítás előtti állapotról is készült mentés („elotte”).'); }
+            if ($act === 'create') { $n = data_backup_create('manual'); audit('backup', $n); flash('Mentés elkészült: ' . $n); }
+            elseif ($act === 'delete') { @unlink(data_backup_path(post('name'))); audit('backup_deleted', post('name')); flash('Mentés törölve.'); }
+            elseif ($act === 'restore') { data_backup_restore(post('name')); audit('restore', post('name')); flash('Az adatok visszaállítva. A visszaállítás előtti állapotról is készült mentés („elotte”).'); }
         } catch (Throwable $e) { flash('Hiba: ' . $e->getMessage(), 'bad'); }
         redirect(url('data_backup'));
     }
@@ -488,6 +588,7 @@ case 'data_backup':
 case 'preview':
     $me = require_role('is_superadmin');
     if ($method === 'POST' && isset(ROLES[post('role')]) && post('role') !== 'superadmin') {
+        audit('preview', ROLES[post('role')]);
         $_SESSION['preview_role'] = post('role');
         redirect(url());
     }
@@ -526,6 +627,7 @@ case 'settings':
             redirect(google_auth_url());
         } elseif ($act === 'google_disconnect') {
             google_disconnect();
+            audit('google_disconnected');
             flash('Google fiók leválasztva.');
         } elseif ($act === 'mail') {
             $mode = in_array(post('mail_mode'), ['google', 'gmail', 'smtp', 'php'], true) ? post('mail_mode') : 'php';
@@ -533,9 +635,11 @@ case 'settings':
             foreach (['mail_from_name', 'gmail_user', 'mail_from', 'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user'] as $k) set_setting($k, post($k));
             if (post('gmail_app_password') !== '') set_setting('gmail_app_password', post('gmail_app_password'));
             if (post('smtp_pass') !== '') set_setting('smtp_pass', post('smtp_pass'));
+            audit('mail_settings', 'Mód: ' . $mode);
             flash('Levelezési beállítások mentve. Küldj egy teszt levelet!');
         } else {
             foreach (['notify_emails_hv', 'notify_emails_sajto', 'min_workdays', 'vapid_subject'] as $k) set_setting($k, post($k));
+            audit('settings', 'Címzettek: HV=' . post('notify_emails_hv') . ', Sajtó=' . post('notify_emails_sajto'));
             flash('Beállítások mentve.');
         }
         redirect(url('settings'));
@@ -560,6 +664,7 @@ case 'updates':
                 flash("$n régi mentés törölve, a legutóbbi megmaradt.");
             } elseif (post('action') === 'rollback') {
                 flash(update_rollback(post('backup'), $me));
+                audit('rollback', post('backup'));
             } else {
                 $f = $_FILES['package'] ?? null;
                 if (!$f || $f['error'] !== UPLOAD_ERR_OK) {
@@ -567,7 +672,9 @@ case 'updates':
                     throw new RuntimeException($msg);
                 }
                 if (!preg_match('/\.zip$/i', (string)$f['name'])) throw new RuntimeException('Csak .zip fájl tölthető fel.');
-                flash(update_apply($f['tmp_name'], (string)$f['name'], $me, post('notes')));
+                $msg = update_apply($f['tmp_name'], (string)$f['name'], $me, post('notes'));
+                audit('update', $msg . ' – ' . $f['name']);
+                flash($msg);
             }
         } catch (Throwable $e) {
             flash('Hiba: ' . $e->getMessage(), 'bad');
@@ -638,10 +745,20 @@ case 'display':
             $l1 = 'Ma nincs több esemény';
             $l2 = $laterTxt;
         }
-        $roomsState[] = ['name' => $rm['name'], 'color' => $rm['color'], 'free' => !$cur, 'line1' => $l1, 'line2' => $l2];
+        $blockedNow = !$cur ? blocked_reason($rid, $today, $hm, date('H:i', $now + 60)) : null;
+        if ($blockedNow) { $l1 = 'Nem foglalható: ' . $blockedNow; }
+        $roomsState[] = ['name' => $rm['name'], 'color' => $rm['color'], 'free' => !$cur && !$blockedNow, 'blocked' => (bool)$blockedNow, 'line1' => $l1, 'line2' => $l2];
     }
     $today = $todayList;
     $ticker = setting('ticker_on', '0') === '1' ? trim(preg_replace('/\s*\R\s*/u', '   •   ', (string)setting('ticker_text', ''))) : '';
+    // Upcoming blocked periods marked "show on display" (next 7 days) go on the ticker too
+    $auto = [];
+    foreach (blackouts_upcoming(7) as $bo) {
+        if (!$bo['show_on_display']) continue;
+        $when = $bo['date_from'] <= $today ? ($bo['date_to'] > $today ? 'Ma – ' . hu_short($bo['date_to']) : 'Ma') : hu_short($bo['date_from']) . ($bo['date_to'] !== $bo['date_from'] ? ' – ' . hu_short($bo['date_to']) : '');
+        $auto[] = $when . ($bo['time_from'] ? ' ' . $bo['time_from'] . '–' . $bo['time_to'] : '') . ': ' . ($bo['room_name'] ?? 'minden terem') . ' nem foglalható' . ($bo['reason'] ? ' (' . $bo['reason'] . ')' : '');
+    }
+    if ($auto) $ticker = trim($ticker . ($ticker !== '' ? '   •   ' : '') . implode('   •   ', $auto));
     require APP_DIR . '/views/display.php';
     exit;
 

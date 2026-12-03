@@ -106,5 +106,5 @@ function mail_booking_box(array $b): string
         . '<div>' . e(hu_date($b['bdate'])) . ', ' . e($b['start_time']) . '–' . e($b['end_time']) . '</div>'
         . '<div>' . e($b['title']) . ' · ' . (int)$b['headcount'] . ' fő · ' . e($b['ref']) . '</div>'
         . '<div style="font-size:13px;color:#4A4F5C">Szolgáltatások: ' . e(services_text($b['services'])) . '</div>'
-        . '</div>';
+        . '</div>' . ($b['_extra'] ?? '');
 }

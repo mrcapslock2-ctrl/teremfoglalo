@@ -8,6 +8,10 @@
 - **Értesítések:** e-mail (a PDF-fel) és push értesítés (telefonon és gépen) új kérelemről, valamint döntésről.
 - **Admin:** az összes foglalás (ki rögzítette és mikor), CSV export, felhasználók meghívása, termek kezelése.
 - **Főadmin:** beállítások (levelezés, címzettek), valamint **oldalfrissítés .zip feltöltésével** automatikus mentéssel és visszaállítással.
+- **Telefonos app:** a Teremfoglaló telepíthető a kezdőképernyőre (Android: Telepítés gomb, iPhone: Megosztás › Főképernyőhöz adás). Gyorsmenü: Új foglalás, Naptár, Foglalásaim; offline oldal.
+- **Szerkeszthető e-mailek:** Beállítások › E-mail szövegek – a kiküldött levelek tárgya, szövege és gombja mezőkkel ({nev}, {terem}, {datum}…), előnézettel, próba levéllel.
+- **Tevékenységnapló:** ki mit csinált és mikor (belépés, foglalás, jóváhagyás, beállítások), szűrés és CSV export; 2 évig őrizzük.
+- **Tiltott időszakok és munkaszüneti napok:** termenként vagy minden teremre (ülésnap, karbantartás); a magyar ünnepnapokat a rendszer magától számolja, ezekre nem lehet foglalni.
 
 ## Követelmények (Rackforest webtárhelyen alapból megvan)
 

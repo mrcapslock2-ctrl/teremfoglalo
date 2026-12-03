@@ -11,6 +11,7 @@ if (isset($_GET['error'])) {
 } else {
     try {
         $email = google_finish(get('code'), get('state'));
+        audit('google_connected', $email);
         flash('Google fiók összekapcsolva' . ($email ? ': ' . $email : '') . '. A levelek mostantól erről a címről mennek.');
     } catch (Throwable $e) {
         flash($e->getMessage(), 'bad');

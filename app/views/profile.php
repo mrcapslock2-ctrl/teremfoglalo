@@ -27,6 +27,14 @@
         <?php if ($pushCount): ?><form method="post" action="<?= e(url('push_test')) ?>"><?= csrf_field() ?><button class="btn sm">Teszt küldése</button></form><?php endif; ?>
       </div>
       <p class="muted small">Bekapcsolt eszközök: <?= (int)$pushCount ?>. iPhone-on előbb add a Teremfoglalót a Főképernyőhöz (Megosztás › Főképernyőhöz adás), és onnan nyisd meg.</p>
+      <div class="installcard" id="install-card">
+        <img src="assets/icon-192.png" alt="" width="48" height="48" class="appicon">
+        <div class="stack" style="gap:4px;flex:1">
+          <strong>Telefonos app</strong>
+          <span class="small muted" id="install-state">A Teremfoglaló telepíthető a telefonod vagy számítógéped kezdőképernyőjére – külön ablakban, appként nyílik meg.</span>
+        </div>
+        <button class="btn primary sm" type="button" data-install>Telepítés</button>
+      </div>
     </section>
     <form method="post" class="card stack">
       <?= csrf_field() ?><input type="hidden" name="action" value="password">

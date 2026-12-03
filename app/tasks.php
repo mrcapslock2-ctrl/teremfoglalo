@@ -19,6 +19,7 @@ function run_scheduled_tasks(bool $force = false): void
         if (setting('backup_last_date', '') !== date('Y-m-d')) {
             data_backup_create('auto');
             set_setting('backup_last_date', date('Y-m-d'));
+            q('DELETE FROM audit_log WHERE created_at < ?', [date('Y-m-d H:i:s', strtotime('-2 years'))]);
         }
     } catch (Throwable $e) { app_log('Adatmentés hiba: ' . $e->getMessage()); }
 }
@@ -52,8 +53,7 @@ function send_reminders(): void
 
 function remind(array $b, string $title, string $lead): void
 {
-    send_mail($b['email'], $title . ' – ' . $b['room_name'], '<p>Kedves ' . e($b['contact_name']) . '!</p><p>' . e($lead) . '</p>' . mail_booking_box($b)
-        . '<p>' . mail_button(abs_url('booking', ['id' => $b['id']]), 'Foglalás megtekintése') . '</p>');
+    tpl_mail(str_starts_with($title, 'Holnap') ? 'emlekezteto_nap' : 'emlekezteto_ora', $b['email'], tpl_vars_from_booking($b), $b, abs_url('booking', ['id' => $b['id']]));
     push_to_users([(int)$b['user_id']], [
         'title' => $title,
         'body' => $b['room_name'] . ' · ' . hu_short($b['bdate']) . ' ' . $b['start_time'] . '–' . $b['end_time'],
@@ -66,7 +66,7 @@ function remind(array $b, string $title, string $lead): void
 
 function data_backup_tables(): array
 {
-    return ['settings', 'users', 'rooms', 'bookings', 'booking_log', 'push_subs', 'updates'];
+    return ['settings', 'users', 'rooms', 'bookings', 'booking_log', 'push_subs', 'updates', 'blackouts', 'audit_log'];
 }
 
 function data_backup_create(string $kind = 'manual'): string

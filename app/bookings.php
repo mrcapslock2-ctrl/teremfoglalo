@@ -96,6 +96,9 @@ function validate_booking(array $in, array $user): array
         if ($data[$k] === '') $err[] = 'Add meg ' . $label . '.';
     }
     if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) $err[] = 'Adj meg érvényes e-mail címet.';
+    if (!$err && ($why = blocked_reason((int)$data['room_id'], $date, $start, $end))) {
+        $err[] = 'Erre az időpontra a terem nem foglalható: ' . $why . '.';
+    }
     if (!$err) {
         foreach (conflicts((int)$data['room_id'], $date, $start, $end, isset($in['id']) ? (int)$in['id'] : null) as $c) {
             if ($c['status'] === 'approved') {
@@ -135,6 +138,7 @@ function decide_booking(int $id, string $decision, array $by, string $reason = '
         'updated_at' => now(),
     ], 'id = ?', [$id]);
     booking_log($id, $status, $status === 'approved' ? 'Engedélyezte' : ('Elutasította' . ($reason !== '' ? ': ' . $reason : '')), (int)$by['id']);
+    audit($status === 'approved' ? 'booking_approved' : 'booking_rejected', $b['ref'] . ' – ' . $b['title'] . ($reason !== '' ? ' – ' . $reason : ''), $by);
     $b = booking($id);
     try { generate_booking_pdf($b); } catch (Throwable $e) { app_log('PDF hiba: ' . $e->getMessage()); }
     if ($notify) { try { notify_decision($b); } catch (Throwable $e) { app_log('Értesítés hiba: ' . $e->getMessage()); } }
@@ -148,6 +152,7 @@ function reopen_booking(int $id, array $by): bool
     if (!can_approve_room(['approver_role' => $b['approver_role']], $by)) return false;
     update('bookings', ['status' => 'pending', 'decided_by' => null, 'decided_at' => null, 'reject_reason' => null, 'updated_at' => now()], 'id = ?', [$id]);
     booking_log($id, 'reopened', 'Döntés visszavonva', (int)$by['id']);
+    audit('booking_reopened', $b['ref'] . ' – ' . $b['title'], $by);
     try { generate_booking_pdf(booking($id)); } catch (Throwable $e) { app_log('PDF hiba: ' . $e->getMessage()); }
     return true;
 }
@@ -210,7 +215,7 @@ function create_series(array $data, array $user, int $stepDays, string $until): 
     $d = $data['bdate'];
     for ($i = 0; $i < 52 && $d <= $until; $i++, $d = date('Y-m-d', strtotime("$d +$stepDays days"))) {
         $busy = array_filter(conflicts((int)$data['room_id'], $d, $data['start_time'], $data['end_time']), fn($c) => $c['status'] === 'approved');
-        if ($busy) { $skipped[] = $d; continue; }
+        if ($busy || blocked_reason((int)$data['room_id'], $d, $data['start_time'], $data['end_time'])) { $skipped[] = $d; continue; }
         $ids[] = create_booking(['bdate' => $d, 'series_id' => $series] + $data, $user);
     }
     $dates = [];

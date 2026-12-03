@@ -183,3 +183,32 @@ details ol{margin:8px 0 0;padding-left:20px;line-height:1.6}
 .bar span{display:block;height:100%;border-radius:999px;background:var(--orange)}
 .bar-v{text-align:right;font-weight:700;color:var(--navy)}
 @media (max-width:720px){.bar-row{grid-template-columns:1fr 60px}.bar-row .bar{grid-column:1/-1;order:3}}
+.holi{display:flex;flex-wrap:wrap;gap:8px}
+.holi span{background:#F3F5F9;border-radius:8px;padding:6px 10px;font-size:13px}
+.cal-block{position:absolute;left:3px;right:3px;border-radius:8px;background:repeating-linear-gradient(-45deg,#F4E3E3,#F4E3E3 8px,#FBF1F1 8px,#FBF1F1 16px);border:1px dashed #D9A3A3;color:#7A2E2E;font-size:12px;font-weight:600;padding:6px 8px;overflow:hidden;pointer-events:none}
+.cal-dhead.holiday{background:#FBF1F1}.cal-dhead.holiday strong{color:#A12828}
+
+/* E-mail szövegek */
+.tplnav{gap:2px;padding:8px}
+.tplitem{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:8px;color:inherit;text-decoration:none}
+.tplitem:hover{background:#F3F5F9}
+.tplitem.on{background:#FFF1E3;box-shadow:inset 3px 0 0 #F28C28}
+.tplitem .badge{align-self:flex-start}
+textarea.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.5}
+.mailprev{border:1px solid #E1E5EE;border-radius:10px;overflow:hidden;background:#F3F5F9}
+.mailprev-subj{background:#fff;padding:10px 14px;border-bottom:1px solid #E1E5EE;font-weight:600}
+.mailprev-body{background:#fff;margin:14px;padding:16px 20px;border-radius:8px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5}
+.mailprev-body p{margin:0 0 10px}
+.split > .stack{flex:2 1 480px;min-width:0}
+
+/* Telefonos app */
+.appicon{border-radius:10px;flex:none}
+.install-banner .row{align-items:center}
+.installcard{display:flex;align-items:center;gap:14px;border:1px solid #E1E5EE;border-radius:12px;padding:14px;margin-top:8px;flex-wrap:wrap}
+.ios-sheet{position:fixed;inset:0;background:rgba(15,35,66,.55);display:flex;align-items:flex-end;justify-content:center;z-index:100;padding:12px}
+.ios-card{background:#fff;color:#15171C;border-radius:16px;padding:20px 22px;max-width:440px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.ios-card h3{margin:0 0 10px}.ios-card ol{padding-left:20px;line-height:1.6;margin:0 0 16px}
+.ios-card .btn{width:100%}
+html.is-app .topbar{padding-top:env(safe-area-inset-top)}
+html.is-app body{padding-bottom:env(safe-area-inset-bottom)}
+html.is-app .foot{display:none}

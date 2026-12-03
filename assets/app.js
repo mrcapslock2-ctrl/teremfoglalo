@@ -32,7 +32,8 @@
       .then(function (r) { return r.json(); })
       .then(function (j) {
         box.hidden = false;
-        if (j.busy) { box.className = 'avail busy'; box.textContent = 'Ebben az időpontban a terem már foglalt.'; }
+        if (j.blocked) { box.className = 'avail busy'; box.textContent = 'Erre az időpontra a terem nem foglalható: ' + j.blocked + '.'; }
+        else if (j.busy) { box.className = 'avail busy'; box.textContent = 'Ebben az időpontban a terem már foglalt.'; }
         else if (j.pending) { box.className = 'avail pend'; box.textContent = 'Erre az időpontra már van engedélyezésre váró kérelem. Beküldheted, a jóváhagyó dönt.'; }
         else { box.className = 'avail free'; box.textContent = 'Az időpont szabad.'; }
       }).catch(function () { box.hidden = true; });
@@ -107,4 +108,52 @@
   }
   function localStorageGet(k) { try { var v = localStorage.getItem(k); return v && Date.now() - Number(v) < 7 * 864e5 ? v : null; } catch (e) { return null; } }
   function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+})();
+
+/* ---- Telefonos app (PWA) telepítése ---- */
+(function () {
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  var ua = navigator.userAgent;
+  var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var isMobile = isIOS || /Android|Mobile/i.test(ua);
+  var deferred = null;
+  var banner = document.getElementById('install-banner');
+  var sheet = document.getElementById('ios-sheet');
+  var card = document.getElementById('install-card');
+  var state = document.getElementById('install-state');
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  var snoozed = Number(lsGet('install-later') || 0) > Date.now() - 30 * 864e5;
+
+  function showIOS() { if (sheet) sheet.hidden = false; }
+  function install() {
+    if (deferred) {
+      deferred.prompt();
+      deferred.userChoice.then(function (c) { deferred = null; if (c.outcome === 'accepted' && banner) banner.hidden = true; });
+    } else if (isIOS) {
+      showIOS();
+    } else if (state) {
+      state.textContent = 'A böngésző menüjében (⋮) válaszd az „Alkalmazás telepítése” vagy „Hozzáadás a kezdőképernyőhöz” lehetőséget.';
+    }
+  }
+  function refresh() {
+    if (standalone) {
+      if (banner) banner.hidden = true;
+      if (card) { var b = card.querySelector('[data-install]'); if (b) b.hidden = true; if (state) state.textContent = 'Telepítve – most az appból használod.'; }
+      return;
+    }
+    var pushBannerShown = document.getElementById('push-banner') && !document.getElementById('push-banner').hidden;
+    if (banner && isMobile && !snoozed && !pushBannerShown && (deferred || isIOS)) banner.hidden = false;
+  }
+
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; refresh(); });
+  window.addEventListener('appinstalled', function () { standalone = true; refresh(); });
+  document.querySelectorAll('[data-install], #install-on').forEach(function (b) { b.addEventListener('click', install); });
+  var later = document.getElementById('install-later');
+  if (later) later.addEventListener('click', function () { lsSet('install-later', String(Date.now())); banner.hidden = true; });
+  var close = document.getElementById('ios-close');
+  if (close) close.addEventListener('click', function () { sheet.hidden = true; });
+  if (sheet) sheet.addEventListener('click', function (e) { if (e.target === sheet) sheet.hidden = true; });
+  if (standalone) document.documentElement.classList.add('is-app');
+  refresh();
 })();

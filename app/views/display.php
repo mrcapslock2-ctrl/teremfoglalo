@@ -40,7 +40,8 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-seri
 .room .row{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .rn{font-size:30px;font-weight:700}
 .badge{font-size:22px;font-weight:700;padding:8px 18px;border-radius:999px;white-space:nowrap}
-.free{background:#1F5C45;color:#BFF0D9}.busy{background:#5C1F1F;color:#FFC9C9}
+.free{background:#1F5C45;color:#BFF0D9}.blk{background:#4A4F5C;color:#E3E5EA}
+.room.is-blocked{background:repeating-linear-gradient(-45deg,#14233D,#14233D 14px,#102544 14px,#102544 28px);border-top-color:#8A90A0!important}.busy{background:#5C1F1F;color:#FFC9C9}
 .l1{font-size:24px;color:#DCE4F2;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .l2{font-size:22px;color:#9FB0CC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .side{background:#102544;border-radius:28px;padding:36px;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}
@@ -97,8 +98,8 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-seri
       <?php endif; ?>
       <section class="rooms">
         <?php foreach ($roomsState as $r): ?>
-        <div class="room<?= $r['free'] ? '' : ' is-busy' ?>" style="border-top-color:<?= e($light($r['color'])) ?>">
-          <div class="row"><span class="rn"><?= e($r['name']) ?></span><span class="badge <?= $r['free'] ? 'free' : 'busy' ?>"><?= $r['free'] ? 'Szabad' : 'Foglalt' ?></span></div>
+        <div class="room<?= $r['free'] ? '' : (!empty($r['blocked']) ? ' is-blocked' : ' is-busy') ?>" style="border-top-color:<?= e($light($r['color'])) ?>">
+          <div class="row"><span class="rn"><?= e($r['name']) ?></span><span class="badge <?= $r['free'] ? 'free' : (!empty($r['blocked']) ? 'blk' : 'busy') ?>"><?= $r['free'] ? 'Szabad' : (!empty($r['blocked']) ? 'Zárva' : 'Foglalt') ?></span></div>
           <div class="l1"><?= e($r['line1']) ?></div>
           <div class="l2"><?= e($r['line2']) ?></div>
         </div>

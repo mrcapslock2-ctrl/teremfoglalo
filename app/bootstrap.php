@@ -21,11 +21,14 @@ require APP_DIR . '/bookings.php';
 require APP_DIR . '/mailer.php';
 require APP_DIR . '/google.php';
 require APP_DIR . '/webpush.php';
+require APP_DIR . '/templates.php';
 require APP_DIR . '/notify.php';
 require APP_DIR . '/pdf.php';
 require APP_DIR . '/updater.php';
 require APP_DIR . '/ics.php';
 require APP_DIR . '/tasks.php';
+require APP_DIR . '/blackouts.php';
+require APP_DIR . '/audit.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_name('TFSESS');
