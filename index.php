@@ -153,9 +153,10 @@ case 'new':
         if ($edit) $in['id'] = $edit['id'];
         [$data, $errors] = validate_booking($in, $me);
         if (!$errors && $edit) {
-            update_booking((int)$edit['id'], $data, $me);
+            $changes = update_booking((int)$edit['id'], $data, $me);
             audit('booking_modified', $edit['ref'] . ' – ' . $data['title']);
-            flash('A foglalást módosítottad. Újra jóváhagyásra került, a jóváhagyó értesítést kapott.');
+            if ((int)$edit['user_id'] === (int)$me['id']) $_SESSION['sent_modal'] = ['id' => $edit['id'], 'count' => 1, 'mod' => true, 'changes' => $changes];
+            else flash('A foglalást módosítottad. Újra jóváhagyásra került, a jóváhagyó és a bejelentő értesítést kapott.');
             redirect(url('booking', ['id' => $edit['id']]));
         }
         $repeat = in_array(post('repeat'), ['weekly', 'biweekly'], true) ? post('repeat') : 'none';

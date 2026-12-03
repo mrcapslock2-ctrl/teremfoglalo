@@ -281,3 +281,4 @@ html.modal-open{overflow:hidden}
 }
 @keyframes smup{from{transform:translateY(100%)}to{transform:none}}
 .trkwrap{padding:8px 0 4px}
+.sent-chg{margin-top:4px;font-size:13px;font-weight:600;color:#B35F0B}

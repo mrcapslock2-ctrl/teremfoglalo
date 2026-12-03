@@ -102,15 +102,20 @@ $sentModal = null;
 if ($me && !empty($_SESSION['sent_modal']) && !in_preview()) {
     $sm = $_SESSION['sent_modal']; unset($_SESSION['sent_modal']);
     $sb = booking((int)$sm['id']);
-    if ($sb && (int)$sb['user_id'] === (int)$me['id']) $sentModal = $sb + ['_count' => (int)$sm['count']];
+    if ($sb && (int)$sb['user_id'] === (int)$me['id']) $sentModal = $sb + ['_count' => (int)$sm['count'], '_mod' => !empty($sm['mod']), '_changes' => $sm['changes'] ?? []];
 }
 if ($sentModal): $firstName = preg_split('/\s+/u', trim($sentModal['contact_name']))[1] ?? $sentModal['contact_name']; ?>
 <div class="sentmodal" id="sent-modal" role="dialog" aria-modal="true" aria-labelledby="sent-t">
   <div class="sentcard">
     <div class="sent-head">
       <div class="sent-check"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0F2342" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></div>
+      <?php if ($sentModal['_mod']): ?>
+      <h2 id="sent-t">Módosítási szándékodat fogadtuk</h2>
+      <p>Köszönjük, <?= e($firstName) ?>! A módosított foglalást továbbítottuk <?php $ap = APPROVER_ROLES[$sentModal['approver_role']] ?? null; ?><?= $ap ? 'a <strong>' . e($ap . (preg_match('/[eéiíöőüű][^aáoóuú]*$/u', $ap) ? 'nek' : 'nak')) . '</strong>' : '' ?> jóváhagyásra. Amíg el nem bírálják, a foglalás jóváhagyásra vár.</p>
+      <?php else: ?>
       <h2 id="sent-t">Köszönjük, <?= e($firstName) ?>!</h2>
       <p><?= $sentModal['_count'] > 1 ? 'Az ismétlődő foglalásod (' . (int)$sentModal['_count'] . ' alkalom) beérkezett' : 'A rendezvénybejelentőd beérkezett' ?>, és továbbítottuk a <?php $ap = APPROVER_ROLES[$sentModal['approver_role']] ?? null; ?><strong><?= e($ap ? $ap . (preg_match('/[eéiíöőüű][^aáoóuú]*$/u', $ap) ? 'nek' : 'nak') : 'jóváhagyónak') ?></strong> jóváhagyásra.</p>
+      <?php endif; ?>
       <span class="sent-ref"><?= e($sentModal['ref']) ?></span>
     </div>
     <div class="sent-body">
@@ -120,13 +125,14 @@ if ($sentModal): $firstName = preg_split('/\s+/u', trim($sentModal['contact_name
         <strong><?= e($sentModal['room_name']) ?></strong>
         <span><?= e(hu_date($sentModal['bdate'])) ?> · <?= e($sentModal['start_time'] . '–' . $sentModal['end_time']) ?></span>
         <span class="muted"><?= e($sentModal['title']) ?> · <?= (int)$sentModal['headcount'] ?> fő</span>
+        <?php if ($sentModal['_changes']): ?><span class="sent-chg">Módosítva: <?= e(implode(', ', $sentModal['_changes'])) ?></span><?php endif; ?>
       </div>
       <p class="sent-note"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F2342" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M4 6l8 7 8-7"/></svg>
-        <span>A kitöltött bejelentőt (PDF) elküldtük e-mailben. A döntésről e-mailben és push értesítésben szólunk. Az állapotot a főoldalon is követheted.</span></p>
+        <span><?= $sentModal['_mod'] ? 'A frissített bejelentőt (PDF) elküldtük e-mailben.' : 'A kitöltött bejelentőt (PDF) elküldtük e-mailben.' ?> A döntésről e-mailben és push értesítésben szólunk. Az állapotot a főoldalon is követheted.</span></p>
     </div>
     <div class="sent-foot">
       <button type="button" class="btn primary" data-close>Rendben</button>
-      <a class="btn" href="<?= e(url('booking', ['id' => $sentModal['id']])) ?>">Foglalás megtekintése</a>
+      <?php if (!$sentModal['_mod']): ?><a class="btn" href="<?= e(url('booking', ['id' => $sentModal['id']])) ?>">Foglalás megtekintése</a><?php endif; ?>
     </div>
   </div>
 </div>

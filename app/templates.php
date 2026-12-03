@@ -22,6 +22,13 @@ const MAIL_TEMPLATES = [
         'body' => "Kedves {nev}!\n\nRendezvénybejelentődet megkaptuk, és továbbítottuk engedélyezésre ({jovahagyo}):\n\n{foglalas}\n\nMellékelve küldjük a kitöltött bejelentőt. Az engedélyezésről külön értesítünk.\n\n{gomb}",
         'button' => 'Foglalás megtekintése',
     ],
+    'modositas' => [
+        'label' => 'Módosítás fogadva – a bejelentőnek',
+        'to' => 'A bejelentőnek, amikor módosítja a foglalását, PDF melléklettel',
+        'subject' => 'Módosítási szándékodat fogadtuk – {terem}, {datum_rovid} {kezdes}',
+        'body' => "Kedves {nev}!\n\n**Fogadtuk a foglalásod módosítási szándékát.** A módosított adatokat továbbítottuk jóváhagyásra ({jovahagyo}). Amíg el nem bírálják, a foglalás jóváhagyásra vár.\n\nMódosított adatok: {valtozasok}\n\n{foglalas}\n\nMellékelve küldjük a frissített bejelentőt. A döntésről külön értesítünk.\n\n{gomb}",
+        'button' => 'Foglalás megtekintése',
+    ],
     'engedelyezve' => [
         'label' => 'Engedélyezve – a bejelentőnek',
         'to' => 'A bejelentőnek, amikor a jóváhagyó engedélyezte',
@@ -85,7 +92,7 @@ const MAIL_PLACEHOLDERS = [
     '{datum}' => 'dátum napnévvel', '{datum_rovid}' => 'rövid dátum (dec. 14.)', '{kezdes}' => 'kezdés', '{befejezes}' => 'befejezés',
     '{letszam}' => 'létszám', '{azonosito}' => 'foglalási azonosító', '{jovahagyo}' => 'Hivatalvezető / Sajtóosztály',
     '{telefon}' => 'telefonszám', '{email}' => 'e-mail cím', '{indoklas}' => 'elutasítás indoka', '{tipus}' => 'új / módosított / ismétlődő',
-    '{alkalmak}' => 'sorozat dátumai', '{alkalmak_szama}' => 'sorozat alkalmainak száma', '{foglalas}' => 'a foglalás adatai dobozban', '{gomb}' => 'a gomb (link)',
+    '{alkalmak}' => 'sorozat dátumai', '{alkalmak_szama}' => 'sorozat alkalmainak száma', '{valtozasok}' => 'módosított adatok (módosításnál)', '{foglalas}' => 'a foglalás adatai dobozban', '{gomb}' => 'a gomb (link)',
 ];
 
 function tpl_get(string $key): array

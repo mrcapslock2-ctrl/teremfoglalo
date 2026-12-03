@@ -21,12 +21,12 @@ function pdf_attachment(array $b): array
     return is_file($p) ? [$p => 'rendezvenybejelento-' . $b['ref'] . '.pdf'] : [];
 }
 
-function notify_new_booking(array $b, array $seriesDates = [], bool $modified = false): void
+function notify_new_booking(array $b, array $seriesDates = [], bool $modified = false, array $changes = []): void
 {
     $group = APPROVER_ROLES[$b['approver_role']] ?? 'Jóváhagyó';
     $kind = $modified ? 'Módosított rendezvénybejelentő' : (count($seriesDates) > 1 ? 'Új ismétlődő rendezvénybejelentő (' . count($seriesDates) . ' alkalom)' : 'Új rendezvénybejelentő');
 
-    $vars = tpl_vars_from_booking($b) + ['{tipus}' => $kind, '{alkalmak}' => implode(', ', array_map('hu_short', $seriesDates)), '{alkalmak_szama}' => (string)count($seriesDates)];
+    $vars = tpl_vars_from_booking($b) + ['{tipus}' => $kind, '{alkalmak}' => implode(', ', array_map('hu_short', $seriesDates)), '{alkalmak_szama}' => (string)count($seriesDates), '{valtozasok}' => $changes ? implode(', ', $changes) : 'adatok'];
     $bx = $b + ['_extra' => count($seriesDates) > 1 ? '<p><strong>Ismétlődő foglalás, ' . count($seriesDates) . ' alkalom:</strong><br>' . e(implode(', ', array_map('hu_short', $seriesDates))) . '</p>' : ''];
 
     // 1) PDF to the approving office's address(es)
@@ -34,7 +34,7 @@ function notify_new_booking(array $b, array $seriesDates = [], bool $modified = 
     if ($to) tpl_mail('uj_jovahagyonak', $to, $vars, $bx, abs_url('approvals'), pdf_attachment($b));
 
     // 2) Confirmation to the requester
-    tpl_mail('visszaigazolas', $b['email'], $vars, $bx, abs_url('booking', ['id' => $b['id']]), pdf_attachment($b));
+    tpl_mail($modified ? 'modositas' : 'visszaigazolas', $b['email'], $vars, $bx, abs_url('booking', ['id' => $b['id']]), pdf_attachment($b));
 
     // 3) Push to approvers of this room + admins
     $ids = array_diff(staff_ids_for_room($b['approver_role']), [(int)$b['user_id']]);

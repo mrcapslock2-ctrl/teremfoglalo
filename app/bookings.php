@@ -194,7 +194,7 @@ function can_edit_booking(array $b, array $u): bool
 }
 
 /** Saves changes; the booking goes back to the approver. */
-function update_booking(int $id, array $data, array $by): void
+function update_booking(int $id, array $data, array $by): array
 {
     $old = booking($id);
     $changes = [];
@@ -204,7 +204,8 @@ function update_booking(int $id, array $data, array $by): void
     booking_log($id, 'modified', 'Módosította' . ($changes ? ' (' . implode(', ', $changes) . ')' : ''), (int)$by['id']);
     $b = booking($id);
     try { generate_booking_pdf($b); } catch (Throwable $e) { app_log('PDF hiba: ' . $e->getMessage()); }
-    try { notify_new_booking($b, [], true); } catch (Throwable $e) { app_log('Értesítés hiba: ' . $e->getMessage()); }
+    try { notify_new_booking($b, [], true, $changes); } catch (Throwable $e) { app_log('Értesítés hiba: ' . $e->getMessage()); }
+    return $changes;
 }
 
 /** Creates a weekly / biweekly series. Returns [created ids, skipped dates]. */
@@ -252,8 +253,10 @@ function booking_tracker(array $b): string
     $when = hu_short($b['bdate']) . ' ' . $b['start_time'];
     $created = substr((string)$b['created_at'], 0, 10) === date('Y-m-d') ? 'ma ' . substr((string)$b['created_at'], 11, 5) : hu_short(substr((string)$b['created_at'], 0, 10));
     $decided = $b['decided_at'] ? hu_short(substr((string)$b['decided_at'], 0, 10)) : '';
+    $mod = !empty($b['id']) ? (string)qv("SELECT MAX(created_at) FROM booking_log WHERE booking_id = ? AND action = 'modified'", [$b['id']]) : '';
+    if ($mod) $created = substr($mod, 0, 10) === date('Y-m-d') ? 'ma ' . substr($mod, 11, 5) : hu_short(substr($mod, 0, 10));
     $s = [
-        ['done', 'Beküldve', $created],
+        ['done', $mod ? 'Módosítva' : 'Beküldve', $created],
         ['todo', 'Jóváhagyás', $group],
         ['todo', 'Engedélyezve', 'értesítünk'],
         ['todo', 'Rendezvény', $when],
