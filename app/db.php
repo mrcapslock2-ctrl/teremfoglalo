@@ -179,6 +179,20 @@ function migrate(): void
             ip {$s(60)} NOT NULL DEFAULT '',
             created_at {$s(19)} NOT NULL
         )$engine",
+        "CREATE TABLE IF NOT EXISTS push_messages (
+            id $id,
+            sender_id INT NULL,
+            sender_name {$s()} NOT NULL DEFAULT '',
+            title {$s()} NOT NULL,
+            body TEXT,
+            url {$s(500)} NOT NULL DEFAULT '',
+            target {$s(500)} NOT NULL DEFAULT '',
+            users_count INT NOT NULL DEFAULT 0,
+            devices_count INT NOT NULL DEFAULT 0,
+            delivered INT NOT NULL DEFAULT 0,
+            emailed INT NOT NULL DEFAULT 0,
+            created_at {$s(19)} NOT NULL
+        )$engine",
         "CREATE TABLE IF NOT EXISTS updates (
             id $id,
             version {$s(50)} NOT NULL,

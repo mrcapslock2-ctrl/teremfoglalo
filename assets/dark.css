@@ -229,6 +229,17 @@ html.dark .ev-tag{background:#14305c;color:#ffffff;border-radius:4px}
 html.dark .themebtn{border-radius:10px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#ffffff}
 html.dark .themebtn:hover{background:rgba(255,255,255,.1)}
 html.dark .mailprev-frame{border:0;background:#202328}
+html.dark .peoplelist{border:1px solid #2c3138;border-radius:12px}
+html.dark .person{border-top:1px solid #262a31}
+html.dark .person:first-child{border-top:0}
+html.dark .pushon{color:#79e2b3}
+html.dark .sendbar{border-top:1px solid #262a31}
+html.dark .pushprev{background:#1a1d22;border:1px solid #2c3138;border-radius:18px;box-shadow:0 8px 24px rgba(15,35,66,.08)}
+html.dark .pushprev img{border-radius:10px}
+html.dark .pp-app{color:#858a99}
+html.dark .pp-b{color:#babec9}
+html.dark .msgrow{border-top:1px solid #262a31}
+html.dark .msgrow:first-child{border-top:0}
 /* --- kézi kiegészítések --- */
 html.dark .ev.pend{background-image:repeating-linear-gradient(45deg,transparent,transparent 6px,rgba(0,0,0,.28) 6px,rgba(0,0,0,.28) 12px)}
 html.dark .ev.hold{background:repeating-linear-gradient(135deg,#18202d,#18202d 6px,#1d2736 6px,#1d2736 12px)}

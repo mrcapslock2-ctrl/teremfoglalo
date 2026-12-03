@@ -14,6 +14,7 @@
 - **Elmúlt események a főoldalon:** az utolsó 30 nap lezajlott, elutasított vagy lemondott eseményei; balra húzással (gépen az archiválás ikonnal) eltüntethetők, visszavonás lehetséges. A Foglalásaim oldalon továbbra is megvannak.
 - **Előfoglalás:** egy időpont 24 órára lefoglalható csak címmel; addig más nem foglalhatja le. 2 órával a lejárat előtt értesítés, lejáratkor magától felszabadul. Véglegesítéskor megy jóváhagyásra. Egyszerre legfeljebb 3.
 - **Sötét mód:** a fejlécben a hold/nap ikonnal váltható, a Profilban Automatikus / Világos / Sötét. (Az assets/dark.css az app.css-ből generálódik: tools/gen_dark.py.)
+- **Üzenet küldése:** Beállítások › Üzenet küldése (Admin, Főadmin, Hivatalvezetés, Sajtóosztály). Push értesítés mindenkinek, szerepkör szerint, egy nap foglalóinak vagy kiválasztott embereknek; akinek nincs push, e-mailben kapja. Előnézet és előzmények.
 - **Telefonos app:** a Teremfoglaló telepíthető a kezdőképernyőre (Android: Telepítés gomb, iPhone: Megosztás › Főképernyőhöz adás). Gyorsmenü: Új foglalás, Naptár, Foglalásaim; offline oldal.
 - **Szerkeszthető e-mailek:** Beállítások › E-mail szövegek – a kiküldött levelek tárgya, szövege és gombja mezőkkel ({nev}, {terem}, {datum}…), előnézettel, próba levéllel.
 - **Tevékenységnapló:** ki mit csinált és mikor (belépés, foglalás, jóváhagyás, beállítások), szűrés és CSV export; 2 évig őrizzük.

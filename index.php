@@ -500,6 +500,58 @@ case 'archive':
     if ($ok) flash(post('undo') === '1' ? 'Visszahoztuk a főoldalra.' : 'Archiválva. A Foglalásaim oldalon továbbra is megtalálod.');
     redirect(url('calendar'));
 
+// ---------- Kézi push üzenet ----------
+case 'messages':
+    $me = require_role('is_staff');
+    $users = q("SELECT u.id, u.contact_name, u.email, u.role, (SELECT COUNT(*) FROM push_subs p WHERE p.user_id = u.id) AS devices
+                FROM users u WHERE u.status = 'active' ORDER BY u.contact_name")->fetchAll();
+    if ($method === 'POST' && !in_preview()) {
+        $title = trim(mb_substr(post('title'), 0, 80));
+        $body = trim(mb_substr(post('body'), 0, 300));
+        $mode = post('target');
+        $ids = []; $desc = '';
+        if ($mode === 'all') { $ids = array_column($users, 'id'); $desc = 'Mindenki'; }
+        elseif ($mode === 'roles') {
+            $roles = array_values(array_intersect((array)($_POST['roles'] ?? []), array_keys(ROLES)));
+            foreach ($users as $u) if (in_array($u['role'], $roles, true)) $ids[] = $u['id'];
+            $desc = 'Szerepkör: ' . implode(', ', array_map(fn($r) => ROLES[$r], $roles));
+        } elseif ($mode === 'people') {
+            $pick = array_map('intval', (array)($_POST['people'] ?? []));
+            foreach ($users as $u) if (in_array((int)$u['id'], $pick, true)) $ids[] = $u['id'];
+            $desc = 'Kiválasztott: ' . count($ids) . ' fő';
+        } elseif ($mode === 'bookers') {
+            $d = preg_match('/^\d{4}-\d{2}-\d{2}$/', post('bdate')) ? post('bdate') : date('Y-m-d');
+            $rid = (int)post('room');
+            $ids = q("SELECT DISTINCT user_id FROM bookings WHERE bdate = ? AND status IN ('pending','approved','hold')" . ($rid ? ' AND room_id = ?' : ''), $rid ? [$d, $rid] : [$d])->fetchAll(PDO::FETCH_COLUMN);
+            $rm = $rid ? room($rid) : null;
+            $desc = 'Foglalók: ' . hu_short($d) . ($rm ? ', ' . $rm['name'] : ', minden terem');
+        }
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if ($title === '' || $body === '') flash('Add meg az üzenet címét és szövegét.', 'bad');
+        elseif (!$ids) flash('Nincs címzett a kiválasztott körben.', 'bad');
+        else {
+            $link = ['calendar' => url('calendar'), 'my' => url('my'), 'none' => url('calendar')][post('link')] ?? url('calendar');
+            $mid = insert('push_messages', ['sender_id' => $me['id'], 'sender_name' => $me['contact_name'] . ' (' . ROLES[$me['role']] . ')', 'title' => $title, 'body' => $body,
+                'url' => post('link'), 'target' => mb_substr($desc, 0, 500), 'created_at' => now()]);
+            [$nu, $nd, $ok] = push_broadcast($ids, ['title' => $title, 'body' => $body, 'url' => $link, 'tag' => 'msg-' . $mid]);
+            $mailed = 0;
+            if (post('email') === '1') {
+                $withPush = array_map('intval', q('SELECT DISTINCT user_id FROM push_subs')->fetchAll(PDO::FETCH_COLUMN));
+                foreach ($users as $u) {
+                    if (!in_array((int)$u['id'], $ids, true) || (post('email_all') !== '1' && in_array((int)$u['id'], $withPush, true))) continue;
+                    if (tpl_mail('uzenet', $u['email'], ['{nev}' => $u['contact_name'], '{uzenet_cim}' => $title, '{uzenet}' => $body, '{kuldo}' => $me['contact_name'] . ', ' . ROLES[$me['role']]], null, abs_url('calendar'))) $mailed++;
+                }
+            }
+            update('push_messages', ['users_count' => $nu, 'devices_count' => $nd, 'delivered' => $ok, 'emailed' => $mailed], 'id = ?', [$mid]);
+            audit('push_message', $title . ' → ' . $desc . " ($nu fő, $ok eszköz" . ($mailed ? ", $mailed e-mail" : '') . ')');
+            flash("Elküldve: $nu címzett, $ok eszközre kézbesítve" . ($mailed ? ", $mailed e-mail" : '') . '.' . ($nd > $ok ? ' ' . ($nd - $ok) . ' eszköz nem volt elérhető.' : ''));
+        }
+        redirect(url('messages'));
+    }
+    $history = q('SELECT * FROM push_messages ORDER BY id DESC LIMIT 30')->fetchAll();
+    view('messages', ['me' => $me, 'users' => $users, 'history' => $history, 'rooms' => rooms()], 'Üzenet küldése');
+    break;
+
 // ---------- Napi feladatlista ----------
 case 'daily':
     $me = require_role('is_staff');

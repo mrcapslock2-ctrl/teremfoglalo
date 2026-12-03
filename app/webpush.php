@@ -127,3 +127,16 @@ function push_to_users(array $userIds, array $message): void
     foreach ($subs as $s) webpush_send($s, $message);
     app_log('PUSH → ' . count($subs) . ' eszköz | ' . ($message['title'] ?? ''));
 }
+
+/** Kézi üzenet: [címzett felhasználók, eszközök, sikeres kézbesítés]. */
+function push_broadcast(array $userIds, array $message): array
+{
+    $userIds = array_values(array_unique(array_map('intval', $userIds)));
+    if (!$userIds) return [0, 0, 0];
+    $in = implode(',', array_fill(0, count($userIds), '?'));
+    $subs = q("SELECT * FROM push_subs WHERE user_id IN ($in)", $userIds)->fetchAll();
+    $ok = 0;
+    foreach ($subs as $s) { $code = webpush_send($s, $message); if ($code >= 200 && $code < 300) $ok++; }
+    app_log('PUSH üzenet → ' . count($subs) . ' eszköz, ' . $ok . ' sikeres | ' . ($message['title'] ?? ''));
+    return [count($userIds), count($subs), $ok];
+}
