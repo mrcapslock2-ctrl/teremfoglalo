@@ -228,6 +228,7 @@ html.dark .ev.hold{background:repeating-linear-gradient(135deg,#181b20,#181b20 6
 html.dark .ev-tag{background:#14305c;color:#ffffff;border-radius:4px}
 html.dark .themebtn{border-radius:10px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#ffffff}
 html.dark .themebtn:hover{background:rgba(255,255,255,.1)}
+html.dark .mailprev-frame{border:0;background:#202328}
 /* --- kézi kiegészítések --- */
 html.dark .ev.pend{background-image:repeating-linear-gradient(45deg,transparent,transparent 6px,rgba(0,0,0,.28) 6px,rgba(0,0,0,.28) 12px)}
 html.dark .ev.hold{background:repeating-linear-gradient(135deg,#18202d,#18202d 6px,#1d2736 6px,#1d2736 12px)}

@@ -177,9 +177,20 @@ function tpl_vars_from_booking(array $b): array
 }
 
 /** Renders a template to [subject, html body]. $vars: '{name}' => text; $b: booking for {foglalas}; $buttonUrl for {gomb}. */
+const TPL_TONES = [
+    'uj_jovahagyonak' => ['info', 'Jóváhagyásra vár'], 'visszaigazolas' => ['info', 'Beérkezett'], 'modositas' => ['info', 'Módosítás fogadva'],
+    'engedelyezve' => ['ok', 'Engedélyezve'], 'elutasitva' => ['bad', 'Elutasítva'], 'sorozat_engedelyezve' => ['ok', 'Engedélyezve'],
+    'emlekezteto_nap' => ['warn', 'Holnap'], 'emlekezteto_ora' => ['warn', 'Hamarosan kezdődik'], 'lemondva' => ['muted', 'Lemondva'],
+    'napi_feladat' => ['info', 'Mai feladatok'], 'feladat_uj' => ['warn', 'Új feladat'], 'feladat_elmarad' => ['muted', 'Elmarad'],
+    'visszajelzes' => ['info', 'Hogy sikerült?'], 'hibajelzes' => ['bad', 'Probléma'],
+    'elofoglalas' => ['hold', 'Előfoglalás'], 'elofoglalas_lejar' => ['warn', 'Hamarosan lejár'], 'elofoglalas_lejart' => ['muted', 'Lejárt'],
+    'meghivo' => ['info', 'Meghívó'], 'jelszo' => ['info', 'Új jelszó'],
+];
+
 function tpl_render(string $key, array $vars, ?array $b = null, string $buttonUrl = '', ?array $override = null): array
 {
     $t = $override ?? tpl_get($key);
+    mail_style(...(TPL_TONES[$key] ?? ['info', '']));
     $list = (string)($vars['{lista}'] ?? ''); unset($vars['{lista}']);
     $subject = strtr($t['subject'], array_map('strval', $vars));
     $text = strtr($t['body'], array_map('strval', $vars + ['{foglalas}' => "\x01", '{gomb}' => "\x02", '{lista}' => "\x03"]));
@@ -188,12 +199,14 @@ function tpl_render(string $key, array $vars, ?array $b = null, string $buttonUr
         $para = trim($para);
         if ($para === "\x01") { $html .= $b ? mail_booking_box($b) : ''; continue; }
         if ($para === "\x03") { $html .= $list; continue; }
-        if ($para === "\x02") { $html .= ($buttonUrl && $t['button'] !== '') ? '<p>' . mail_button($buttonUrl, $t['button']) . '</p>' : ''; continue; }
+        if ($para === "\x02") { $html .= ($buttonUrl && $t['button'] !== '') ? mail_button($buttonUrl, $t['button']) : ''; continue; }
         $p = nl2br(e($para));
         $p = preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', $p);
         $p = str_replace("\x03", $list, $p);
         $p = str_replace(["\x01", "\x02"], [$b ? mail_booking_box($b) : '', ($buttonUrl && $t['button'] !== '') ? mail_button($buttonUrl, $t['button']) : ''], $p);
-        $html .= '<p>' . $p . '</p>';
+        $html .= $html === ''
+            ? '<p style="margin:0 0 14px;font-size:18px;font-weight:700;color:#0F2342">' . $p . '</p>'
+            : '<p style="margin:0 0 14px">' . $p . '</p>';
     }
     return [$subject, $html];
 }
@@ -203,7 +216,7 @@ function tpl_sample_booking(): array
     return [
         'id' => 0, 'ref' => 'TF-2026-0412', 'title' => 'Szakpolitikai kerekasztal', 'room_name' => 'Konferenciaterem', 'approver_role' => 'hv',
         'bdate' => date('Y-m-d', strtotime('+7 days')), 'start_time' => '10:00', 'end_time' => '12:00', 'headcount' => 40,
-        'contact_name' => 'Kovács Anna', 'phone' => '+36 1 441 0000', 'email' => 'anna.kovacs@pelda.hu',
+        'contact_name' => 'Kovács Anna', 'status' => 'approved', 'phone' => '+36 1 441 0000', 'email' => 'anna.kovacs@pelda.hu',
         'services' => 'hang,kivetito', 'other_needs' => '', 'series_id' => null, 'reject_reason' => 'A terem erre az időpontra már foglalt.',
     ];
 }

@@ -377,3 +377,4 @@ html.dark .themebtn .i-sun{display:block}html.dark .themebtn .i-moon{display:non
 html.theme-anim body,html.theme-anim .card,html.theme-anim .trackcard{transition:background-color .25s,color .25s,border-color .25s}
 .themepick{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .themepick .seg span{padding:9px 14px}
+.mailprev-frame{display:block;width:100%;min-height:560px;border:0;background:#EEF1F6}

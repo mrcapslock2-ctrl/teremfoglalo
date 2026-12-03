@@ -56,6 +56,7 @@ function send_mail($to, string $subject, string $html, array $attachments = []):
         $m->Subject = $subject;
         $m->isHTML(true);
         $m->Body = mail_wrap($subject, $html);
+        mail_style(null);
         $m->AltBody = trim(html_entity_decode(strip_tags(str_replace(['<br>', '</p>', '</div>'], "\n", $html)), ENT_QUOTES, 'UTF-8'));
         foreach ($attachments as $path => $name) {
             if (is_file($path)) $m->addAttachment($path, $name);
@@ -83,28 +84,91 @@ function mail_mode(): string
     return $mode;
 }
 
+/** Levél hangulata: [kiemelő szín, halvány háttér, felirat]. A tpl_render állítja be sablononként. */
+const MAIL_TONES = [
+    'info' => ['#F28C28', '#FFF1E3'], 'ok' => ['#1E8A5A', '#E6F5EE'], 'bad' => ['#C23A3A', '#FDECEC'],
+    'warn' => ['#E0761A', '#FFF1E3'], 'hold' => ['#14305C', '#E8EDF5'], 'muted' => ['#8A90A0', '#F1F2F5'],
+];
+
+function mail_style(?string $tone = null, string $kicker = ''): void
+{
+    $GLOBALS['__mail_style'] = $tone ? [$tone, $kicker] : null;
+}
+
 function mail_wrap(string $title, string $body): string
 {
-    return '<!doctype html><html><body style="margin:0;background:#F3F5F9;font-family:Arial,Helvetica,sans-serif;color:#15171C">'
-        . '<div style="max-width:600px;margin:0 auto;padding:24px">'
-        . '<div style="background:#0F2342;color:#fff;padding:16px 20px;border-radius:12px 12px 0 0;font-weight:bold;font-size:18px">'
-        . '<span style="display:inline-block;background:#F28C28;color:#0F2342;border-radius:6px;padding:2px 8px;margin-right:8px">TF</span>Teremfoglaló</div>'
-        . '<div style="background:#fff;padding:24px 20px;border-radius:0 0 12px 12px;font-size:15px;line-height:1.55">' . $body . '</div>'
-        . '<div style="font-size:12px;color:#5A6070;padding:12px 4px">Ezt az üzenetet a Teremfoglaló rendszer küldte automatikusan.</div>'
-        . '</div></body></html>';
+    [$tone, $kicker] = $GLOBALS['__mail_style'] ?? ['info', ''];
+    [$acc, $tint] = MAIL_TONES[$tone] ?? MAIL_TONES['info'];
+    $pre = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(preg_replace('/<p[^>]*>.*?<\/p>/su', '', $body, 1)), ENT_QUOTES, 'UTF-8')));
+    $pre = mb_substr($pre, 0, 140);
+    $host = parse_url(abs_url(''), PHP_URL_HOST) ?: '';
+    $font = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+    $pill = $kicker !== '' ? '<td align="right" style="' . $font . ';padding-left:12px"><span style="display:inline-block;background:' . $acc . ';color:' . (in_array($tone, ['info', 'warn'], true) ? '#0F2342' : '#ffffff') . ';white-space:nowrap;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;padding:5px 10px;border-radius:999px">' . e($kicker) . '</span></td>' : '';
+    return '<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><title>' . e($title) . '</title></head>'
+        . '<body style="margin:0;padding:0;background:#EEF1F6;-webkit-text-size-adjust:100%">'
+        . '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">' . e($pre) . str_repeat('&#8199;&#847; ', 30) . '</div>'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF1F6"><tr><td align="center" style="padding:28px 12px">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">'
+        // fejléc
+        . '<tr><td style="background:#0F2342;border-radius:16px 16px 0 0;padding:20px 24px">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+        . '<td style="' . $font . ';color:#ffffff;font-size:18px;font-weight:700;white-space:nowrap"><span style="display:inline-block;width:32px;height:32px;line-height:32px;text-align:center;background:#F28C28;color:#0F2342;border-radius:9px;font-size:14px;font-weight:800;margin-right:10px;vertical-align:middle">TF</span><span style="vertical-align:middle">Teremfoglaló</span></td>'
+        . $pill . '</tr></table></td></tr>'
+        . '<tr><td style="background:' . $acc . ';height:4px;line-height:4px;font-size:0">&nbsp;</td></tr>'
+        // tartalom
+        . '<tr><td style="background:#ffffff;padding:30px 28px 28px;' . $font . ';font-size:15px;line-height:1.6;color:#2A2E37">' . $body . '</td></tr>'
+        // lábléc
+        . '<tr><td style="background:#F7F8FB;border-top:1px solid #E6E9EF;border-radius:0 0 16px 16px;padding:18px 28px;' . $font . ';font-size:12px;line-height:1.6;color:#6B7180">'
+        . 'Ezt a levelet a Teremfoglaló küldte automatikusan. Kérdésed van? Válaszolj erre a levélre.<br>'
+        . '<a href="' . e(abs_url('profile')) . '" style="color:#6B7180">Értesítési beállítások</a> · <a href="' . e(abs_url('')) . '" style="color:#6B7180">' . e($host) . '</a>'
+        . '</td></tr>'
+        . '</table></td></tr></table></body></html>';
 }
 
 function mail_button(string $href, string $label): string
 {
-    return '<a href="' . e($href) . '" style="display:inline-block;background:#F28C28;color:#0F2342;text-decoration:none;font-weight:bold;padding:12px 18px;border-radius:8px">' . e($label) . '</a>';
+    $font = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+    return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 6px"><tr><td style="background:#F28C28;border-radius:10px">'
+        . '<a href="' . e($href) . '" style="display:inline-block;padding:14px 24px;' . $font . ';font-size:15px;font-weight:700;color:#0F2342;text-decoration:none;border-radius:10px">' . e($label) . ' &rarr;</a>'
+        . '</td></tr></table>';
 }
 
+/** Google Naptár „esemény hozzáadása” link. */
+function gcal_link(array $b): string
+{
+    $tz = new DateTimeZone(date_default_timezone_get());
+    $s = (new DateTime($b['bdate'] . ' ' . $b['start_time'], $tz))->setTimezone(new DateTimeZone('UTC'))->format('Ymd\THis\Z');
+    $e = (new DateTime($b['bdate'] . ' ' . $b['end_time'], $tz))->setTimezone(new DateTimeZone('UTC'))->format('Ymd\THis\Z');
+    return 'https://calendar.google.com/calendar/render?' . http_build_query([
+        'action' => 'TEMPLATE', 'text' => $b['title'] . ' – ' . $b['room_name'], 'dates' => $s . '/' . $e,
+        'details' => 'Azonosító: ' . $b['ref'], 'location' => $b['room_name'],
+    ]);
+}
+
+/** A foglalás „jegy” formában: bal oldalon a dátum, jobbra a részletek. */
 function mail_booking_box(array $b): string
 {
-    return '<div style="background:#F3F5F9;border-left:4px solid #F28C28;border-radius:8px;padding:14px 16px;margin:12px 0">'
-        . '<div style="font-weight:bold;color:#0F2342">' . e($b['room_name']) . '</div>'
-        . '<div>' . e(hu_date($b['bdate'])) . ', ' . e($b['start_time']) . '–' . e($b['end_time']) . '</div>'
-        . '<div>' . e($b['title']) . ' · ' . (int)$b['headcount'] . ' fő · ' . e($b['ref']) . '</div>'
-        . '<div style="font-size:13px;color:#4A4F5C">Szolgáltatások: ' . e(services_text($b['services'])) . '</div>'
-        . '</div>' . ($b['_extra'] ?? '');
+    $font = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+    $t = strtotime($b['bdate']);
+    $svc = array_filter(explode(',', (string)($b['services'] ?? '')));
+    $chips = '';
+    foreach ($svc as $k) if (isset(SERVICES[$k])) $chips .= '<span style="display:inline-block;background:#F1F3F7;color:#3A3F4B;border-radius:999px;padding:3px 10px;margin:6px 6px 0 0;font-size:12px;font-weight:600">' . e(SERVICES[$k]) . '</span>';
+    $meta = array_filter([(int)($b['headcount'] ?? 0) ? (int)$b['headcount'] . ' fő' : '', $b['ref'] ?? '']);
+    $showCal = !empty($b['id']) && in_array($b['status'] ?? '', ['approved', 'pending'], true);
+    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 8px;border:1px solid #E3E7EE;border-radius:14px;border-collapse:separate;overflow:hidden">'
+        . '<tr>'
+        . '<td width="96" valign="middle" align="center" style="background:#0F2342;border-radius:13px 0 0 ' . ($showCal ? '0' : '13px') . ';padding:16px 8px;' . $font . '">'
+        . '<div style="color:#F28C28;font-size:12px;font-weight:800;letter-spacing:.12em">' . e(mb_strtoupper(HU_MONTHS_SHORT[(int)date('n', $t)])) . '</div>'
+        . '<div style="color:#ffffff;font-size:36px;font-weight:800;line-height:1.1">' . (int)date('j', $t) . '</div>'
+        . '<div style="color:#C9D2E3;font-size:12px">' . e(HU_DAYS[(int)date('w', $t)]) . '</div>'
+        . '</td>'
+        . '<td valign="middle" style="padding:16px 18px;' . $font . '">'
+        . '<div style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8A90A0">' . e($b['room_name']) . '</div>'
+        . '<div style="font-size:22px;font-weight:800;color:#0F2342;line-height:1.25;margin-top:2px">' . e($b['start_time']) . ' – ' . e($b['end_time']) . '</div>'
+        . '<div style="font-size:15px;color:#2A2E37;margin-top:4px;font-weight:600">' . e($b['title']) . '</div>'
+        . ($meta ? '<div style="font-size:13px;color:#6B7180;margin-top:2px">' . e(implode(' · ', $meta)) . '</div>' : '')
+        . ($chips ? '<div>' . $chips . '</div>' : '')
+        . '</td></tr>'
+        . ($showCal ? '<tr><td colspan="2" style="background:#F7F8FB;border-top:1px dashed #D5D9E2;padding:10px 18px;' . $font . ';font-size:13px"><a href="' . e(gcal_link($b)) . '" style="color:#14305C;font-weight:600;text-decoration:none">&#43; Hozzáadás a Google Naptárhoz</a></td></tr>' : '')
+        . '</table>' . ($b['_extra'] ?? '');
 }

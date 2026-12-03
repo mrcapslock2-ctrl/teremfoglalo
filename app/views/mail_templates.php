@@ -36,7 +36,7 @@
       <h3>Előnézet <span class="muted small">(mintaadatokkal, a mentett szövegből)</span></h3>
       <div class="mailprev">
         <div class="mailprev-subj"><span class="muted small">Tárgy:</span> <?= e($pSubject) ?></div>
-        <div class="mailprev-body"><?= $pHtml ?></div>
+        <iframe class="mailprev-frame" title="Levél előnézete" sandbox="allow-popups" srcdoc="<?= e(mail_wrap($pSubject, $pHtml)) ?>" onload="this.style.height=(this.contentWindow.document.body.scrollHeight+4)+'px'"></iframe>
       </div>
     </div>
   </div>
