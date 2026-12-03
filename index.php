@@ -358,12 +358,27 @@ case 'push_test':
 case 'settings':
     $me = require_role('is_superadmin');
     if ($method === 'POST') {
-        if (post('action') === 'test_mail') {
+        $act = post('action');
+        if ($act === 'test_mail') {
             $ok = send_mail($me['email'], 'Teszt levél – Teremfoglaló', '<p>Ha ezt olvasod, a levélküldés működik.</p>');
             flash($ok ? 'Teszt levél elküldve: ' . $me['email'] : 'A küldés nem sikerült. A részletek a data/app.log fájlban.', $ok ? 'ok' : 'bad');
-        } else {
-            foreach (['notify_emails_hv', 'notify_emails_sajto', 'mail_from', 'mail_from_name', 'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'min_workdays', 'vapid_subject'] as $k) set_setting($k, post($k));
+        } elseif ($act === 'google_connect') {
+            if (post('google_client_id') !== '') set_setting('google_client_id', post('google_client_id'));
+            if (post('google_client_secret') !== '') set_setting('google_client_secret', post('google_client_secret'));
+            if (!google_configured()) { flash('Add meg a Client ID-t és a Client secret-et.', 'bad'); redirect(url('settings')); }
+            redirect(google_auth_url());
+        } elseif ($act === 'google_disconnect') {
+            google_disconnect();
+            flash('Google fiók leválasztva.');
+        } elseif ($act === 'mail') {
+            $mode = in_array(post('mail_mode'), ['google', 'gmail', 'smtp', 'php'], true) ? post('mail_mode') : 'php';
+            set_setting('mail_mode', $mode);
+            foreach (['mail_from_name', 'gmail_user', 'mail_from', 'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user'] as $k) set_setting($k, post($k));
+            if (post('gmail_app_password') !== '') set_setting('gmail_app_password', post('gmail_app_password'));
             if (post('smtp_pass') !== '') set_setting('smtp_pass', post('smtp_pass'));
+            flash('Levelezési beállítások mentve. Küldj egy teszt levelet!');
+        } else {
+            foreach (['notify_emails_hv', 'notify_emails_sajto', 'min_workdays', 'vapid_subject'] as $k) set_setting($k, post($k));
             flash('Beállítások mentve.');
         }
         redirect(url('settings'));

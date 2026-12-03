@@ -19,6 +19,7 @@ require APP_DIR . '/helpers.php';
 require APP_DIR . '/auth.php';
 require APP_DIR . '/bookings.php';
 require APP_DIR . '/mailer.php';
+require APP_DIR . '/google.php';
 require APP_DIR . '/webpush.php';
 require APP_DIR . '/notify.php';
 require APP_DIR . '/pdf.php';

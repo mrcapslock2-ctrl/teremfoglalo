@@ -151,3 +151,4 @@ form.inline{display:inline}
   .mainnav{order:3;flex-basis:100%;overflow-x:auto;flex-wrap:nowrap}
   .dl dl{grid-template-columns:1fr}.dl dt{border-bottom:0;padding-bottom:0}
 }
+.mailopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}

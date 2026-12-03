@@ -20,10 +20,23 @@ function send_mail($to, string $subject, string $html, array $attachments = []):
     $m = new PHPMailer(true);
     try {
         $m->CharSet = 'UTF-8';
-        $host = setting('smtp_host', '');
-        if ($host) {
+        $mode = mail_mode();
+        $from = setting('mail_from', '') ?: ('noreply@' . preg_replace('/^www\./', '', $_SERVER['HTTP_HOST'] ?? 'localhost'));
+        if ($mode === 'google') {
+            $m->isSMTP(); // only to get full headers (To, Subject) from preSend(); nothing connects to SMTP
+            $from = setting('google_email', '') ?: $from;
+        } elseif ($mode === 'gmail') {
             $m->isSMTP();
-            $m->Host = $host;
+            $m->Host = 'smtp.gmail.com';
+            $m->Port = 465;
+            $m->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
+            $m->SMTPAuth = true;
+            $m->Username = setting('gmail_user', '');
+            $m->Password = str_replace(' ', '', (string)setting('gmail_app_password', ''));
+            $from = setting('gmail_user', '') ?: $from;
+        } elseif ($mode === 'smtp') {
+            $m->isSMTP();
+            $m->Host = setting('smtp_host', '');
             $m->Port = (int)setting('smtp_port', '587');
             $sec = setting('smtp_secure', 'tls');
             if ($sec === 'ssl') $m->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
@@ -37,7 +50,6 @@ function send_mail($to, string $subject, string $html, array $attachments = []):
         } else {
             $m->isMail();
         }
-        $from = setting('mail_from', '') ?: ('noreply@' . preg_replace('/^www\./', '', $_SERVER['HTTP_HOST'] ?? 'localhost'));
         $m->setFrom($from, setting('mail_from_name', 'Teremfoglaló') ?: 'Teremfoglaló');
         foreach ($list as $a) $m->addAddress($a);
         $m->Subject = $subject;
@@ -47,13 +59,27 @@ function send_mail($to, string $subject, string $html, array $attachments = []):
         foreach ($attachments as $path => $name) {
             if (is_file($path)) $m->addAttachment($path, $name);
         }
-        $ok = $m->send();
+        if ($mode === 'google') {
+            if (!$m->preSend()) throw new RuntimeException($m->ErrorInfo);
+            google_send_raw($m->getSentMIMEMessage());
+            $ok = true;
+        } else {
+            $ok = $m->send();
+        }
         app_log('MAIL ok → ' . implode(', ', $list) . ' | ' . $subject);
         return $ok;
     } catch (Throwable $e) {
         app_log('MAIL HIBA → ' . implode(', ', $list) . ' | ' . $subject . ' | ' . $m->ErrorInfo . ' ' . $e->getMessage());
         return false;
     }
+}
+
+function mail_mode(): string
+{
+    $mode = setting('mail_mode', '');
+    if ($mode === '') $mode = setting('smtp_host', '') ? 'smtp' : 'php';
+    if ($mode === 'google' && !google_connected()) $mode = 'php';
+    return $mode;
 }
 
 function mail_wrap(string $title, string $body): string
