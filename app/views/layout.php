@@ -1,0 +1,69 @@
+<?php
+$me = current_user();
+$active = get('r');
+$nav = [];
+if ($me) {
+    $nav[] = ['', 'Naptár'];
+    $nav[] = ['my', 'Foglalásaim'];
+    if (can_approve($me)) {
+        $ids = approvable_room_ids($me) ?: [0];
+        $cnt = (int)qv("SELECT COUNT(*) FROM bookings WHERE status = 'pending' AND room_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")", $ids);
+        $nav[] = ['approvals', 'Jóváhagyás', $cnt];
+    }
+    if (is_staff($me)) $nav[] = ['admin', 'Összes foglalás'];
+    if (is_admin($me)) { $nav[] = ['users', 'Felhasználók']; $nav[] = ['rooms', 'Termek']; }
+    if (is_superadmin($me)) { $nav[] = ['settings', 'Beállítások']; $nav[] = ['updates', 'Frissítés']; }
+}
+$isActive = fn($r) => $active === $r || ($r === '' && $active === 'calendar');
+?><!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0F2342">
+<title><?= e(($pageTitle ? $pageTitle . ' – ' : '') . 'Teremfoglaló') ?></title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="assets/app.css?v=<?= e(APP_VERSION) ?>">
+</head>
+<body data-csrf="<?= e(csrf_token()) ?>">
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="<?= e(url()) ?>">
+      <span class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F2342" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span>
+      Teremfoglaló
+      <?php if ($me && $me['role'] !== 'user'): ?><span class="role-badge"><?= e(ROLES[$me['role']]) ?></span><?php endif; ?>
+    </a>
+    <?php if ($me): ?>
+    <nav class="mainnav" aria-label="Fő menü">
+      <?php foreach ($nav as $n): ?>
+        <a href="<?= e(url($n[0])) ?>" class="<?= $isActive($n[0]) ? 'on' : '' ?>"><?= e($n[1]) ?><?php if (!empty($n[2])): ?> <span class="count"><?= (int)$n[2] ?></span><?php endif; ?></a>
+      <?php endforeach; ?>
+    </nav>
+    <div class="usermenu">
+      <a href="<?= e(url('profile')) ?>" class="me"><span class="avatar"><?= e(initials($me['contact_name'])) ?></span><span class="me-name"><?= e($me['contact_name']) ?></span></a>
+      <form method="post" action="<?= e(url('logout')) ?>"><?= csrf_field() ?><button class="linkbtn">Kilépés</button></form>
+    </div>
+    <?php endif; ?>
+  </div>
+</header>
+<?php if ($me): ?>
+<div id="push-banner" class="push-banner" hidden>
+  <div class="wrap push-in">
+    <span><strong>Kérsz értesítést?</strong> <?= can_approve($me) || is_admin($me) ? 'Azonnal szólunk, ha új foglalás érkezik.' : 'Szólunk, amint jóváhagyták az igényed.' ?></span>
+    <span class="row">
+      <button class="btn primary sm" id="push-on">Bekapcsolom</button>
+      <button class="btn sm" id="push-later">Most nem</button>
+    </span>
+  </div>
+</div>
+<?php endif; ?>
+<main class="wrap">
+  <?php foreach (take_flash() as [$t, $m]): ?><div class="alert <?= e($t) ?>" role="status"><?= e($m) ?></div><?php endforeach; ?>
+  <?= $content ?>
+</main>
+<footer class="foot wrap">Teremfoglaló · v<?= e(APP_VERSION) ?></footer>
+<script src="assets/app.js?v=<?= e(APP_VERSION) ?>"></script>
+</body>
+</html>

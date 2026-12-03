@@ -1,0 +1,182 @@
+<?php
+declare(strict_types=1);
+
+function rooms(bool $activeOnly = true): array
+{
+    return q('SELECT * FROM rooms' . ($activeOnly ? ' WHERE active = 1' : '') . ' ORDER BY sort, id')->fetchAll();
+}
+
+function room(int $id): ?array
+{
+    return q1('SELECT * FROM rooms WHERE id = ?', [$id]);
+}
+
+function booking(int $id): ?array
+{
+    return q1('SELECT b.*, r.name AS room_name, r.color AS room_color, r.pdf_option, r.approver_role,
+                      u.contact_name AS creator_name, u.email AS creator_email,
+                      d.contact_name AS decider_name, d.role AS decider_role
+               FROM bookings b
+               JOIN rooms r ON r.id = b.room_id
+               JOIN users u ON u.id = b.user_id
+               LEFT JOIN users d ON d.id = b.decided_by
+               WHERE b.id = ?', [$id]);
+}
+
+function booking_log(int $bookingId, string $action, string $detail = '', ?int $userId = null): void
+{
+    insert('booking_log', [
+        'booking_id' => $bookingId,
+        'user_id' => $userId ?? (current_user()['id'] ?? null),
+        'action' => $action,
+        'detail' => $detail,
+        'created_at' => now(),
+    ]);
+}
+
+function booking_logs(int $bookingId): array
+{
+    return q('SELECT l.*, u.contact_name FROM booking_log l LEFT JOIN users u ON u.id = l.user_id
+              WHERE l.booking_id = ? ORDER BY l.id', [$bookingId])->fetchAll();
+}
+
+/** Other active bookings (pending or approved) that overlap the given slot. */
+function conflicts(int $roomId, string $date, string $start, string $end, ?int $excludeId = null): array
+{
+    return q("SELECT b.*, u.contact_name AS creator_name FROM bookings b JOIN users u ON u.id = b.user_id
+              WHERE b.room_id = ? AND b.bdate = ? AND b.status IN ('pending','approved')
+                AND b.start_time < ? AND b.end_time > ? AND b.id <> ?
+              ORDER BY b.start_time", [$roomId, $date, $end, $start, $excludeId ?? 0])->fetchAll();
+}
+
+function next_ref(): string
+{
+    $y = date('Y');
+    $n = (int)qv('SELECT COUNT(*) FROM bookings WHERE ref LIKE ?', ["TF-$y-%"]) + 1;
+    do {
+        $ref = sprintf('TF-%s-%04d', $y, $n++);
+    } while (qv('SELECT COUNT(*) FROM bookings WHERE ref = ?', [$ref]));
+    return $ref;
+}
+
+/** Validates booking input. Returns [data, errors]. */
+function validate_booking(array $in, array $user): array
+{
+    $err = [];
+    $room = room((int)($in['room_id'] ?? 0));
+    if (!$room || !$room['active']) $err[] = 'Válassz termet.';
+    $title = trim((string)($in['title'] ?? ''));
+    if ($title === '') $err[] = 'Add meg a rendezvény megnevezését.';
+    $date = (string)($in['bdate'] ?? '');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !strtotime($date)) $err[] = 'Adj meg érvényes dátumot.';
+    elseif ($date < date('Y-m-d')) $err[] = 'Múltbeli napra nem lehet foglalni.';
+    $start = (string)($in['start_time'] ?? '');
+    $end = (string)($in['end_time'] ?? '');
+    if (!preg_match('/^\d{2}:\d{2}$/', $start) || !preg_match('/^\d{2}:\d{2}$/', $end)) $err[] = 'Add meg a kezdés és a befejezés idejét.';
+    elseif ($end <= $start) $err[] = 'A befejezésnek a kezdés után kell lennie.';
+    $head = (int)($in['headcount'] ?? 0);
+    if ($head < 1) $err[] = 'Add meg a tervezett létszámot.';
+    $services = array_values(array_intersect(array_keys(SERVICES), (array)($in['services'] ?? [])));
+    $data = [
+        'room_id' => $room['id'] ?? 0,
+        'title' => mb_substr($title, 0, 250),
+        'bdate' => $date,
+        'start_time' => $start,
+        'end_time' => $end,
+        'headcount' => $head,
+        'organizer' => mb_substr(trim((string)($in['organizer'] ?? '')), 0, 250),
+        'contact_name' => mb_substr(trim((string)($in['contact_name'] ?? '')), 0, 250),
+        'phone' => mb_substr(trim((string)($in['phone'] ?? '')), 0, 50),
+        'email' => mb_substr(trim((string)($in['email'] ?? $user['email'])), 0, 250),
+        'entry_name' => mb_substr(trim((string)($in['entry_name'] ?? '')), 0, 250),
+        'services' => implode(',', $services),
+        'other_needs' => mb_substr(trim((string)($in['other_needs'] ?? '')), 0, 2000),
+    ];
+    foreach (['organizer' => 'a szervezőt', 'contact_name' => 'a kapcsolattartó nevét', 'phone' => 'a telefonszámot', 'entry_name' => 'a beléptetést intéző nevét'] as $k => $label) {
+        if ($data[$k] === '') $err[] = 'Add meg ' . $label . '.';
+    }
+    if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) $err[] = 'Adj meg érvényes e-mail címet.';
+    if (!$err) {
+        foreach (conflicts((int)$data['room_id'], $date, $start, $end, isset($in['id']) ? (int)$in['id'] : null) as $c) {
+            if ($c['status'] === 'approved') {
+                $err[] = sprintf('A terem ebben az időben már foglalt (%s–%s). Válassz másik időpontot.', $c['start_time'], $c['end_time']);
+                break;
+            }
+        }
+    }
+    return [$data, $err];
+}
+
+function create_booking(array $data, array $user): int
+{
+    $data += [
+        'ref' => next_ref(),
+        'user_id' => $user['id'],
+        'status' => 'pending',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ];
+    $id = insert('bookings', $data);
+    booking_log($id, 'created', 'Bejelentőt beküldte', (int)$user['id']);
+    return $id;
+}
+
+function decide_booking(int $id, string $decision, array $by, string $reason = ''): bool
+{
+    $b = booking($id);
+    if (!$b || $b['status'] !== 'pending') return false;
+    if (!can_approve_room(['approver_role' => $b['approver_role']], $by)) return false;
+    $status = $decision === 'approve' ? 'approved' : 'rejected';
+    update('bookings', [
+        'status' => $status,
+        'reject_reason' => $status === 'rejected' ? $reason : null,
+        'decided_by' => $by['id'],
+        'decided_at' => now(),
+        'updated_at' => now(),
+    ], 'id = ?', [$id]);
+    booking_log($id, $status, $status === 'approved' ? 'Engedélyezte' : ('Elutasította' . ($reason !== '' ? ': ' . $reason : '')), (int)$by['id']);
+    $b = booking($id);
+    try { generate_booking_pdf($b); } catch (Throwable $e) { app_log('PDF hiba: ' . $e->getMessage()); }
+    try { notify_decision($b); } catch (Throwable $e) { app_log('Értesítés hiba: ' . $e->getMessage()); }
+    return true;
+}
+
+function reopen_booking(int $id, array $by): bool
+{
+    $b = booking($id);
+    if (!$b || !in_array($b['status'], ['approved', 'rejected'], true)) return false;
+    if (!can_approve_room(['approver_role' => $b['approver_role']], $by)) return false;
+    update('bookings', ['status' => 'pending', 'decided_by' => null, 'decided_at' => null, 'reject_reason' => null, 'updated_at' => now()], 'id = ?', [$id]);
+    booking_log($id, 'reopened', 'Döntés visszavonva', (int)$by['id']);
+    try { generate_booking_pdf(booking($id)); } catch (Throwable $e) { app_log('PDF hiba: ' . $e->getMessage()); }
+    return true;
+}
+
+function cancel_booking(int $id, array $by): bool
+{
+    $b = booking($id);
+    if (!$b || in_array($b['status'], ['cancelled', 'rejected'], true)) return false;
+    if ((int)$b['user_id'] !== (int)$by['id'] && !is_admin($by)) return false;
+    update('bookings', ['status' => 'cancelled', 'updated_at' => now()], 'id = ?', [$id]);
+    booking_log($id, 'cancelled', 'Lemondta', (int)$by['id']);
+    notify_cancelled(booking($id));
+    return true;
+}
+
+/** Bookings of a room in a date range for the calendar (no cancelled/rejected). */
+function week_bookings(int $roomId, string $from, string $to): array
+{
+    return q("SELECT b.*, u.contact_name AS creator_name FROM bookings b JOIN users u ON u.id = b.user_id
+              WHERE b.room_id = ? AND b.bdate BETWEEN ? AND ? AND b.status IN ('pending','approved')
+              ORDER BY b.bdate, b.start_time", [$roomId, $from, $to])->fetchAll();
+}
+
+function room_status_now(int $roomId): array
+{
+    $today = date('Y-m-d');
+    $t = date('H:i');
+    $cur = q1("SELECT * FROM bookings WHERE room_id = ? AND bdate = ? AND status IN ('pending','approved') AND start_time <= ? AND end_time > ? ORDER BY start_time", [$roomId, $today, $t, $t]);
+    if ($cur) return [false, 'Szabad lesz ' . $cur['end_time'] . '-tól'];
+    $next = q1("SELECT * FROM bookings WHERE room_id = ? AND bdate = ? AND status IN ('pending','approved') AND start_time > ? ORDER BY start_time", [$roomId, $today, $t]);
+    return [true, $next ? 'Következő foglalás ' . $next['start_time'] : 'Ma nincs több foglalás'];
+}

@@ -1,0 +1,28 @@
+# Teremfoglaló
+DirectoryIndex index.php
+Options -Indexes
+RedirectMatch 404 /\.git
+
+<FilesMatch "^(config\.php|VERSION|README\.md|.*\.log|.*\.sqlite.*)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_php.c>
+  php_value upload_max_filesize 32M
+  php_value post_max_size 34M
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "same-origin"
+  Header set X-Frame-Options "SAMEORIGIN"
+  <Files "sw.js">
+    Header set Cache-Control "no-cache"
+    Header set Service-Worker-Allowed "/"
+  </Files>
+</IfModule>

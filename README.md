@@ -1,0 +1,47 @@
+# Teremfoglaló – telepítés és használat
+
+## Mit tud?
+
+- **Naptár:** heti nézet termenként. A munkatárs mások foglalásából csak annyit lát, hogy „Foglalt”, a sajátjait pedig névvel.
+- **Rendezvénybejelentő:** a szervező, a kapcsolattartó és a beléptetést intéző adatait a profilból tölti ki. A rendszer elkészíti a hivatalos PDF nyomtatványt a kért termek és szolgáltatások aláhúzásával.
+- **Jóváhagyás termenként:** a Konferenciaterem és a 374-es terem kérelmeit a Hivatalvezető, a 661-es és a 742-es teremét a Sajtóosztály bírálja el. Ez a Termek oldalon módosítható. Van csoportos engedélyezés, indokolt elutasítás, ütközésjelzés és visszavonás.
+- **Értesítések:** e-mail (a PDF-fel) és push értesítés (telefonon és gépen) új kérelemről, valamint döntésről.
+- **Admin:** az összes foglalás (ki rögzítette és mikor), CSV export, felhasználók meghívása, termek kezelése.
+- **Főadmin:** beállítások (levelezés, címzettek), valamint **oldalfrissítés .zip feltöltésével** automatikus mentéssel és visszaállítással.
+
+## Követelmények (Rackforest webtárhelyen alapból megvan)
+
+- PHP 8.1 vagy újabb, a következő bővítményekkel: `pdo_mysql` (vagy `pdo_sqlite`), `zip`, `openssl`, `curl`, `mbstring`
+- MySQL/MariaDB adatbázis (vagy SQLite)
+- HTTPS (Let's Encrypt). **A push értesítés csak HTTPS-en működik.**
+
+## Telepítés (egyszer kell elvégezni)
+
+1. **cPanel › MySQL adatbázisok:** hozz létre egy adatbázist és egy felhasználót, majd add hozzá a felhasználót az adatbázishoz minden jogosultsággal.
+2. **cPanel › Fájlkezelő:** töltsd fel a `teremfoglalo-1.0.0.zip` fájlt a `public_html` mappába (vagy egy aldomain mappájába), majd csomagold ki. A `teremfoglalo` mappát nevezd át tetszés szerint.
+3. **Nyisd meg a címet a böngészőben** (pl. `https://terem.pelda.hu`). Elindul a telepítő: add meg az adatbázis adatait és a saját főadmin fiókodat.
+4. **Beállítások:**
+   - Hová menjen a PDF: a Hivatalvezetés és a Sajtóosztály e-mail címe.
+   - SMTP: a cPanelben létrehozott postafiók adatai (általában `mail.domain.hu`, port 465, SSL). Mentés után küldj teszt levelet.
+5. **Felhasználók › Új felhasználó:** hozd létre a hivatalvezetőt, a sajtóosztályt és a munkatársakat. Ők meghívó e-mailt kapnak, és maguk állítják be a jelszavukat.
+
+## Frissítés (nem kell belépni a Rackforestbe)
+
+Ha módosítást kérsz, egy `teremfoglalo-X.Y.Z.zip` csomagot kapsz.
+**Főadmin › Frissítés › fájl kiválasztása › Frissítés telepítése.**
+
+- Előtte automatikus mentés készül, amely egy kattintással visszaállítható.
+- A `config.php`, a `data/` (adatbázis, PDF-ek) és a `backups/` mappát a frissítés soha nem írja felül.
+- Ha a feltöltés méretkorlátba ütközik, a csomagban lévő `.user.ini` 32 MB-ra emeli a korlátot. Ha mégsem elég, a cPanel „Select PHP Version › Options” menüjében állítsd át az `upload_max_filesize` értéket.
+
+## Mappák
+
+| Mappa | Tartalom |
+|---|---|
+| `app/` | programkód (kívülről nem elérhető) |
+| `data/` | SQLite adatbázis, PDF-ek, napló (`app.log`) – nem elérhető kívülről |
+| `backups/` | frissítés előtti mentések |
+| `lib/` | PHPMailer, tFPDF (DejaVu betűkészlet) |
+| `resources/` | a rendezvénybejelentő nyomtatvány háttérképe |
+
+Hiba esetén először a `data/app.log` fájlt érdemes megnézni (levélküldés, push, frissítés).

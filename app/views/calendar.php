@@ -1,0 +1,125 @@
+<?php
+$staff = is_staff($me);
+$curRoom = null;
+foreach ($rooms as $rm) if ((int)$rm['id'] === $roomId) $curRoom = $rm;
+$days = [];
+for ($i = 0; $i < 5; $i++) $days[] = date('Y-m-d', strtotime("$monday +$i days"));
+$byDay = [];
+foreach ($events as $ev) $byDay[$ev['bdate']][] = $ev;
+// Side-by-side layout for overlapping bookings
+foreach ($byDay as &$list) {
+    $colEnd = [];
+    foreach ($list as &$ev) {
+        $c = 0;
+        while (isset($colEnd[$c]) && $colEnd[$c] > $ev['start_time']) $c++;
+        $colEnd[$c] = $ev['end_time'];
+        $ev['_col'] = $c;
+    }
+    unset($ev);
+    foreach ($list as &$ev) {
+        $n = 1;
+        foreach ($list as $o) if ($o['start_time'] < $ev['end_time'] && $o['end_time'] > $ev['start_time']) $n = max($n, $o['_col'] + 1);
+        $ev['_cols'] = max($n, $ev['_col'] + 1);
+    }
+    unset($ev);
+}
+unset($list);
+$H0 = 8; $H1 = 20; $PX = 44;
+$prev = date('Y-m-d', strtotime("$monday -7 days"));
+$next = date('Y-m-d', strtotime("$monday +7 days"));
+$minDate = add_workdays(date('Y-m-d'), (int)setting('min_workdays', '5'));
+$toMin = fn($t) => (int)substr($t, 0, 2) * 60 + (int)substr($t, 3, 2);
+?>
+<div class="pagehead">
+  <div>
+    <h1>Termek foglalása</h1>
+    <p class="muted">Válassz termet, nézd meg a szabad időpontokat, és foglalj.</p>
+  </div>
+  <div class="row">
+    <a class="btn icon" aria-label="Előző hét" href="<?= e(url('', ['room' => $roomId, 'week' => $prev])) ?>">‹</a>
+    <span class="pill"><?= e(date('Y.', strtotime($monday)) . ' ' . hu_short($monday) . ' – ' . hu_short($days[4])) ?></span>
+    <a class="btn icon" aria-label="Következő hét" href="<?= e(url('', ['room' => $roomId, 'week' => $next])) ?>">›</a>
+    <a class="btn" href="<?= e(url('', ['room' => $roomId])) ?>">Ma</a>
+  </div>
+</div>
+
+<div class="roomcards">
+  <?php foreach ($rooms as $rm): [$free, $txt] = room_status_now((int)$rm['id']); $on = (int)$rm['id'] === $roomId; ?>
+  <a class="roomcard <?= $on ? 'on' : '' ?>" style="--rc: <?= e($rm['color']) ?>" href="<?= e(url('', ['room' => $rm['id'], 'week' => $monday])) ?>">
+    <span class="rc-code"><?= e($rm['code'] ?: mb_substr($rm['name'], 0, 1)) ?></span>
+    <span class="rc-body">
+      <span class="rc-name"><?= e($rm['name']) ?></span>
+      <span class="rc-sub"><?= e($txt) ?></span>
+    </span>
+    <span class="badge <?= $free ? 'st-ok' : 'st-bad' ?>"><?= $free ? 'Szabad' : 'Foglalt' ?></span>
+  </a>
+  <?php endforeach; ?>
+</div>
+
+<div class="split">
+  <section class="card nopad grow">
+    <div class="cardhead">
+      <h2><?= e($curRoom['name'] ?? '') ?> – heti foglaltság</h2>
+      <div class="legend">
+        <span><i class="sw sw-busy"></i>Foglalt</span>
+        <span><i class="sw" style="background: color-mix(in srgb, <?= e($curRoom['color'] ?? '#14305C') ?> 18%, white); border-color: <?= e($curRoom['color'] ?? '#14305C') ?>"></i>Saját<?= $staff ? ' / részletek' : '' ?></span>
+        <span><i class="sw sw-pend"></i>Engedélyezésre vár</span>
+      </div>
+    </div>
+    <div class="cal-scroll">
+      <div class="cal" style="--h: <?= ($H1 - $H0) * $PX ?>px">
+        <div class="cal-hours">
+          <?php for ($h = $H0; $h < $H1; $h++): ?><div style="height: <?= $PX ?>px"><?= $h ?>:00</div><?php endfor; ?>
+        </div>
+        <?php foreach ($days as $i => $d): $today = $d === date('Y-m-d'); ?>
+        <div class="cal-day">
+          <div class="cal-dhead <?= $today ? 'today' : '' ?>">
+            <span><?= e(mb_strtoupper(HU_DAYS[(int)date('w', strtotime($d))])) ?></span>
+            <strong><?= e(hu_short($d)) ?></strong>
+          </div>
+          <a class="cal-body" href="<?= e(url('new', ['room' => $roomId, 'date' => $d])) ?>" aria-label="Foglalás erre a napra: <?= e(hu_date($d)) ?>" style="background-size: 100% <?= $PX ?>px"></a>
+          <?php foreach ($byDay[$d] ?? [] as $ev):
+              $own = (int)$ev['user_id'] === (int)$me['id'];
+              $show = $own || $staff;
+              $top = max(0, ($toMin($ev['start_time']) - $H0 * 60)) * $PX / 60;
+              $hgt = max(18, ($toMin($ev['end_time']) - $toMin($ev['start_time'])) * $PX / 60 - 3);
+              $cls = $show ? 'ev own' : 'ev busy';
+              if ($ev['status'] === 'pending') $cls .= ' pend';
+              $tag = $show ? 'a' : 'div';
+          ?>
+          <<?= $tag ?> class="<?= $cls ?>" style="top: <?= 52 + $top ?>px; height: <?= $hgt ?>px; left: calc(<?= round($ev['_col'] * 100 / $ev['_cols'], 3) ?>% + 3px); width: calc(<?= round(100 / $ev['_cols'], 3) ?>% - 6px); --rc: <?= e($curRoom['color']) ?>" <?= $show ? 'href="' . e(url('booking', ['id' => $ev['id']])) . '"' : '' ?>>
+            <span class="ev-time"><?= e($ev['start_time'] . '–' . $ev['end_time']) ?></span>
+            <span class="ev-title"><?= $show ? e(($own && !$staff ? 'Saját: ' : '') . $ev['title']) : 'Foglalt' ?></span>
+            <?php if ($staff && $show): ?><span class="ev-who"><?= e($ev['creator_name']) ?></span><?php endif; ?>
+          </<?= $tag ?>>
+          <?php endforeach; ?>
+        </div>
+        <?php endforeach; ?>
+      </div>
+    </div>
+    <?php if (!$staff): ?>
+    <div class="cardfoot muted small"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg> Más foglalásainak részleteit csak az adminisztrátorok és a jóváhagyók látják.</div>
+    <?php endif; ?>
+  </section>
+
+  <aside class="card side stack">
+    <h2>Új foglalás</h2>
+    <form method="get" action="index.php" class="stack" id="quick">
+      <input type="hidden" name="r" value="new">
+      <label>Terem
+        <select name="room">
+          <?php foreach ($rooms as $rm): ?><option value="<?= (int)$rm['id'] ?>" <?= (int)$rm['id'] === $roomId ? 'selected' : '' ?>><?= e($rm['name']) ?></option><?php endforeach; ?>
+        </select>
+      </label>
+      <label>Dátum<input type="date" name="date" value="<?= e(max($minDate, $monday)) ?>" min="<?= e(date('Y-m-d')) ?>" required></label>
+      <div class="grid2">
+        <label>Kezdés<input type="time" name="start" value="10:00" step="900" required></label>
+        <label>Befejezés<input type="time" name="end" value="12:00" step="900" required></label>
+      </div>
+      <label>Tervezett létszám (fő)<input type="number" name="headcount" min="1" placeholder="pl. 40" required></label>
+      <div class="avail" id="avail" hidden></div>
+      <button class="btn primary big">Tovább a rendezvénybejelentőhöz</button>
+      <p class="muted small">A következő lépésben a rendezvénybejelentőt töltöd ki, az adataidat előre beírjuk. Lehetőleg <?= (int)setting('min_workdays', '5') ?> munkanappal a rendezvény előtt küldd be.</p>
+    </form>
+  </aside>
+</div>
