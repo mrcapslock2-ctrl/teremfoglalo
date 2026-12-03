@@ -2,9 +2,10 @@
 declare(strict_types=1);
 
 /*
- * Fills the original "Rendezvénybejelentő" form: the scanned page is the background,
- * the values are written on its dotted lines and the chosen options are underlined
- * ("Aláhúzással kérjük jelezni"). Coordinates are in PDF points, taken from the original form.
+ * "Rendezvénybejelentő" nyomtatvány – a hivatalos lap szövegével és sorrendjével,
+ * de egységesen szedve: egy betűcsalád (Liberation Serif), azonos betűméret, sorköz és
+ * pontozott vonalak. A választott terem és szolgáltatás aláhúzva és félkövérrel jelenik meg
+ * („Aláhúzással kérjük jelezni”). Mértékegység: pont (A4 = 595 × 842).
  */
 
 require_once ROOT . '/lib/tfpdf/tfpdf.php';
@@ -17,135 +18,232 @@ function booking_pdf_path(array $b): string
 
 final class FormPdf extends tFPDF
 {
-    public function fit(string $txt, float $x1, float $x2, float $yTop, float $yBot, float $size = 10.5, bool $bold = false): void
+    public const L = 70.0;      // bal margó
+    public const R = 525.0;     // jobb margó
+    public const FS = 11.0;     // alap betűméret
+    public const ROW = 23.0;    // mezősor magassága
+
+    public function f(string $style = '', float $size = self::FS): void
     {
-        $this->SetFillColor(255, 255, 255);
-        $this->Rect($x1 - 1, $yTop, $x2 - $x1 + 2, $yBot - $yTop + 1, 'F');
-        $this->SetFont('DejaVu', $bold ? 'B' : '', $size);
-        while ($size > 6.5 && $this->GetStringWidth($txt) > ($x2 - $x1)) {
-            $size -= 0.5;
-            $this->SetFont('DejaVu', $bold ? 'B' : '', $size);
+        $this->SetFont('Serif', $style, $size);
+    }
+
+    public function ink(int $r = 20, int $g = 20, int $b = 20): void
+    {
+        $this->SetTextColor($r, $g, $b);
+    }
+
+    public function dots(float $x1, float $x2, float $y): void
+    {
+        if ($x2 - $x1 < 4) return;
+        $this->SetDrawColor(110, 110, 110);
+        $this->SetLineWidth(0.6);
+        $this->_out('[0.6 2.4] 0 d 1 J');
+        $this->Line($x1, $y, $x2, $y);
+        $this->_out('[] 0 d 0 J');
+    }
+
+    /** Szöveg tördelése adott szélességre (szavanként). */
+    public function wrap(string $txt, float $w): array
+    {
+        $words = preg_split('/\s+/u', trim($txt)) ?: [];
+        $lines = []; $cur = '';
+        foreach ($words as $wd) {
+            $try = $cur === '' ? $wd : $cur . ' ' . $wd;
+            if ($this->GetStringWidth($try) <= $w || $cur === '') { $cur = $try; continue; }
+            $lines[] = $cur; $cur = $wd;
         }
-        $this->SetTextColor(15, 35, 66);
-        $this->Text($x1 + 1, $yBot - 2.2, $txt);
-        $this->SetDrawColor(120, 120, 120);
-        $this->SetLineWidth(0.4);
-        $this->SetDash(1, 1.5);
-        $this->Line($x1, $yBot + 0.5, $x2, $yBot + 0.5);
-        $this->SetDash();
+        if ($cur !== '') $lines[] = $cur;
+        return $lines ?: [''];
     }
 
-    public function mark(float $x1, float $x2, float $yBot): void
+    /** „Címke: érték” sor pontozott vonallal; hosszú értéknél a következő sorban folytatódik. Visszaadja az új y-t. */
+    public function field(string $label, string $value, float $y, int $maxLines = 2): float
     {
-        $this->SetDrawColor(15, 35, 66);
-        $this->SetLineWidth(1.3);
-        $this->Line($x1 - 10, $yBot + 1.6, $x2 + 1, $yBot + 1.6);
+        $this->f(); $this->ink();
+        $this->Text(self::L, $y, $label);
+        $x = self::L + $this->GetStringWidth($label) + 5;
+        $this->f('B');
+        $value = trim(preg_replace('/\s+/u', ' ', $value)) ?: '—';
+        $first = $this->wrap($value, self::R - $x - 2);
+        $line1 = array_shift($first);
+        $this->Text($x + 1, $y, $line1);
+        $this->dots($x, self::R, $y + 3);
+        $rest = $first ? $this->wrap(implode(' ', $first), self::R - self::L - 2) : [];
+        $n = 1;
+        foreach ($rest as $ln) {
+            if ($n >= $maxLines) break;
+            $y += self::ROW - 4;
+            $this->Text(self::L + 1, $y, $ln);
+            $this->dots(self::L, self::R, $y + 3);
+            $n++;
+        }
+        return $y + self::ROW;
     }
 
-    public function SetDash($black = null, $white = null): void
+    /** Választható lehetőség („• szöveg”), a kiválasztott félkövér és aláhúzott. */
+    public function option(string $txt, float $x, float $y, bool $on): void
     {
-        $s = $black !== null ? sprintf('[%.3F %.3F] 0 d', $black, $white) : '[] 0 d';
-        $this->_out($s);
+        $this->ink();
+        $this->f($on ? 'B' : '');
+        $this->Text($x, $y, '•');
+        $tx = $x + 9;
+        $this->Text($tx, $y, $txt);
+        if ($on) {
+            $this->SetDrawColor(20, 20, 20);
+            $this->SetLineWidth(0.9);
+            $this->Line($tx - 1, $y + 2.6, $tx + $this->GetStringWidth($txt) + 1, $y + 2.6);
+        }
+    }
+
+    public function noCellMargin(): void
+    {
+        $this->cMargin = 0;
+    }
+
+    public function centerText(string $txt, float $x1, float $x2, float $y): void
+    {
+        $this->Text($x1 + ($x2 - $x1 - $this->GetStringWidth($txt)) / 2, $y, $txt);
     }
 }
 
 function generate_booking_pdf(array $b): string
 {
     if (!defined('_SYSTEM_TTFONTS')) define('_SYSTEM_TTFONTS', ROOT . '/lib/tfpdf/font/unifont/');
+    $L = FormPdf::L; $R = FormPdf::R;
     $pdf = new FormPdf('P', 'pt', 'A4');
     $pdf->SetAutoPageBreak(false);
     $pdf->SetMargins(0, 0, 0);
-    $pdf->AddFont('DejaVu', '', 'DejaVuSansCondensed.ttf', true);
-    $pdf->AddFont('DejaVu', 'B', 'DejaVuSansCondensed-Bold.ttf', true);
+    $pdf->AddFont('Serif', '', 'LiberationSerif-Regular.ttf', true);
+    $pdf->AddFont('Serif', 'B', 'LiberationSerif-Bold.ttf', true);
+    $pdf->AddFont('Serif', 'I', 'LiberationSerif-Italic.ttf', true);
     $pdf->SetTitle('Rendezvénybejelentő ' . $b['ref'], true);
+    $pdf->SetAuthor('Teremfoglaló', true);
     $pdf->AddPage();
-    $pdf->Image(ROOT . '/resources/form-bg.png', 0, 0, 595.32, 841.92);
 
-    $t = strtotime($b['bdate']);
-    $pdf->fit($b['title'], 199.4, 466.3, 179.4, 191.6, 10.5, true);
-    $pdf->fit(date('Y', $t), 162.2, 203.0, 201.3, 211.2, 10);
-    $pdf->fit(HU_MONTHS[(int)date('n', $t)], 216.5, 257.9, 201.3, 211.2, 10);
-    $pdf->fit((string)(int)date('j', $t), 274.4, 312.9, 201.3, 211.2, 10);
-    $pdf->fit($b['start_time'], 334.2, 372.8, 201.3, 211.2, 10);
-    $pdf->fit($b['end_time'], 404.0, 442.4, 201.3, 211.2, 10);
-    $pdf->fit($b['headcount'] . ' fő', 219.8, 467.4, 218.7, 230.9);
-    $pdf->fit($b['organizer'], 187.2, 467.8, 238.3, 250.6);
-    $pdf->fit($b['contact_name'] . ', ' . $b['phone'] . ', ' . $b['email'], 224.7, 469.6, 258.0, 270.2);
-    $pdf->fit($b['entry_name'], 187.4, 468.0, 277.6, 289.8);
+    // ---- Fejléc ----
+    if (is_file(ROOT . '/resources/logo.png')) $pdf->Image(ROOT . '/resources/logo.png', $L, 46, 118);
+    $pdf->f('', 11); $pdf->ink();
+    $pdf->Text($L, 102, 'Fidesz - Magyar Polgári Szövetség');
+    $pdf->Text($L, 115, 'Országgyűlési Képviselőcsoportja');
+    $pdf->f('', 8.5); $pdf->ink(100, 100, 100);
+    $t = 'Azonosító'; $pdf->Text($R - $pdf->GetStringWidth($t), 56, $t);
+    $pdf->f('B', 11); $pdf->ink();
+    $pdf->Text($R - $pdf->GetStringWidth($b['ref']), 70, $b['ref']);
 
-    // Room
-    $roomPos = [
-        'vii' => [80.2, 140.6, 352.5],
-        '661' => [186.5, 248.1, 352.5],
-        '374' => [292.7, 354.4, 352.5],
-        'frakcio' => [398.9, 505.6, 352.5],
-    ];
-    if (isset($roomPos[$b['pdf_option']])) {
-        [$x1, $x2, $y] = $roomPos[$b['pdf_option']];
-        $pdf->mark($x1, $x2, $y);
-    } else {
-        $pdf->SetFont('DejaVu', 'B', 10.5);
-        $pdf->SetTextColor(15, 35, 66);
-        $pdf->Text(160, 321.5, $b['room_name']);
-        $pdf->SetDrawColor(15, 35, 66);
-        $pdf->SetLineWidth(1.3);
-        $pdf->Line(159, 325, 161 + $pdf->GetStringWidth($b['room_name']), 325);
+    $pdf->f('B', 15);
+    $pdf->centerText('RENDEZVÉNYBEJELENTŐ', $L, $R, 160);
+
+    // ---- Adatok ----
+    $tm = strtotime($b['bdate']);
+    $date = date('Y', $tm) . '. ' . HU_MONTHS[(int)date('n', $tm)] . ' ' . (int)date('j', $tm) . '. (' . mb_strtolower(HU_DAYS[(int)date('w', $tm)]) . '), '
+        . $b['start_time'] . ' órától ' . $b['end_time'] . ' óráig';
+    $y = 200;
+    $y = $pdf->field('A rendezvény megnevezése:', (string)$b['title'], $y);
+    $y = $pdf->field('A rendezvény ideje:', $date, $y);
+    $y = $pdf->field('A rendezvény tervezett létszáma:', (int)$b['headcount'] . ' fő', $y);
+    $y = $pdf->field('A rendezvény szervezője:', (string)$b['organizer'], $y);
+    $y = $pdf->field('Kapcsolattartó neve, elérhetősége:', implode(', ', array_filter([$b['contact_name'], $b['phone'], $b['email']])), $y);
+    $y = $pdf->field('A beléptetést intéző neve:', (string)$b['entry_name'], $y);
+
+    // ---- Igényelt terem ----
+    $cols = [0, 108, 216, 330];
+    $y += 12;
+    $pdf->f('B'); $pdf->ink(); $pdf->Text($L, $y, 'Igényelt terem: *');
+    $y += 22;
+    $rooms = ['vii' => 'VII. Tárgyaló', '661' => '661. Tárgyaló', '374' => '374. Tárgyaló', 'frakcio' => 'Parlamenti Frakcióiroda'];
+    $i = 0;
+    $opt = (string)($b['pdf_option'] ?? '');
+    foreach ($rooms as $k => $txt) $pdf->option($txt, $L + $cols[$i++], $y, $opt === (string)$k);
+    if ($opt === '' || !isset($rooms[$opt])) {
+        $y += 17;
+        $pdf->option((string)$b['room_name'], $L, $y, true);
     }
 
-    // Services
-    $svcPos = [
-        'hang' => [80.3, 129.2, 411.2], 'video' => [80.2, 107.1, 424.6],
-        'kivetito' => [186.4, 222.6, 411.2], 'hatter' => [186.5, 213.9, 424.6],
-        'prezentacio' => [292.7, 344.0, 411.2], 'gepeles' => [292.7, 383.4, 424.6],
-        'tolmacs' => [434.2, 489.9, 411.2], 'masolas' => [434.3, 471.0, 424.6],
-    ];
-    foreach (array_filter(explode(',', $b['services'])) as $k) {
-        if (isset($svcPos[$k])) $pdf->mark(...$svcPos[$k]);
+    // ---- Szolgáltatások ----
+    $y += 30;
+    $pdf->f('B'); $pdf->Text($L, $y, 'Igényelt szolgáltatások: *');
+    $y += 22;
+    $chosen = array_filter(explode(',', (string)$b['services']));
+    $grid = [['hang', 'kivetito', 'prezentacio', 'tolmacs'], ['video', 'hatter', 'gepeles', 'masolas']];
+    foreach ($grid as $row) {
+        foreach ($row as $c => $k) $pdf->option(SERVICES[$k], $L + $cols[$c], $y, in_array($k, $chosen, true));
+        $y += 17;
     }
 
-    // Other needs (one line, a second line if long)
-    $other = trim((string)$b['other_needs']) ?: '—';
-    $other = preg_replace('/\s+/u', ' ', $other);
-    $pdf->SetFont('DejaVu', '', 9.5);
-    if ($pdf->GetStringWidth($other) <= 330) {
-        $pdf->fit($other, 142.2, 472.3, 465.6, 477.8, 9.5);
-    } else {
-        $words = explode(' ', $other);
-        $l1 = '';
-        while ($words && $pdf->GetStringWidth($l1 . ' ' . $words[0]) <= 325) $l1 = trim($l1 . ' ' . array_shift($words));
-        $pdf->fit($l1, 142.2, 472.3, 465.6, 477.8, 9.5);
-        $pdf->fit(implode(' ', $words), 230, 520, 481.3, 493.0, 9.5);
+    // ---- Egyéb igények ----
+    $y += 22;
+    $pdf->f(); $pdf->ink();
+    $label = 'Egyéb igények:';
+    $pdf->Text($L, $y, $label);
+    $x = $L + $pdf->GetStringWidth($label) + 5;
+    $pdf->f('B');
+    $other = trim((string)$b['other_needs']);
+    $lines = $other !== '' ? $pdf->wrap(preg_replace('/\s+/u', ' ', $other), $R - $x - 2) : ['—'];
+    $pdf->Text($x + 1, $y, array_shift($lines));
+    $pdf->dots($x, $R, $y + 3);
+    if ($lines) {
+        foreach (array_slice($pdf->wrap(implode(' ', $lines), $R - $L - 2), 0, 2) as $ln) {
+            $y += 19;
+            $pdf->Text($L + 1, $y, $ln);
+            $pdf->dots($L, $R, $y + 3);
+        }
     }
+    $y += 15;
+    $pdf->f('I', 9.5); $pdf->ink(80, 80, 80);
+    $pdf->Text($L, $y, '(pl. ellátás, technikai személyzet)');
 
-    // Requester's e-signature
-    $pdf->SetTextColor(15, 35, 66);
-    $pdf->SetFont('DejaVu', '', 7.5);
-    $pdf->Text(356, 577, 'Elektronikusan beküldve: ' . hu_dt($b['created_at']));
-    $pdf->SetFont('DejaVu', 'B', 10);
-    $pdf->Text(356, 588, $b['contact_name']);
+    // ---- Tájékoztató ----
+    $y += 30;
+    $pdf->f('B'); $pdf->ink();
+    $pdf->noCellMargin();
+    $pdf->SetXY($L, $y - 9);
+    $pdf->MultiCell($R - $L, 14, 'Kérjük a bejelentő lapot a tervezett időpont előtt 5 munkanappal kitölteni, és a Hivatalvezetői Titkárságra (VII. em. 709.) eljuttatni szíveskedjen. Tel.: 441-5885/441-5778', 0, 'J');
 
-    // Decision
+    // ---- Aláírások (egy magasságban) ----
+    $sy = max($pdf->GetY() + 70, 655.0);
+    $half = 200.0;
+    $lx1 = $L; $lx2 = $L + $half;          // engedélyező
+    $rx1 = $R - $half; $rx2 = $R;          // igénylő
+
+    // Igénylő
+    $pdf->f('I', 8.5); $pdf->ink(90, 90, 90);
+    $pdf->centerText('Elektronikusan beküldve: ' . hu_dt($b['created_at']), $rx1, $rx2, $sy - 20);
+    $pdf->f('B'); $pdf->ink();
+    $pdf->centerText((string)$b['contact_name'], $rx1, $rx2, $sy - 6);
+    $pdf->dots($rx1, $rx2, $sy);
+    $pdf->f(); $pdf->centerText('Igénylő aláírása', $rx1, $rx2, $sy + 15);
+
+    // Engedélyező
+    $pdf->f(); $pdf->ink();
+    $pdf->Text($lx1, $sy - 46, 'A rendezvényt engedélyezem.');
+    $role = APPROVER_ROLES[$b['approver_role'] ?? ''] ?? 'Hivatalvezető';
     if ($b['status'] === 'approved') {
-        $by = trim(($b['decider_name'] ?? '') . (isset(APPROVER_ROLES[$b['decider_role'] ?? '']) ? ' (' . APPROVER_ROLES[$b['decider_role']] . ')' : ''));
-        $pdf->SetTextColor(21, 92, 59);
-        $pdf->SetFont('DejaVu', '', 7.5);
-        $pdf->Text(72, 655, 'Engedélyezve: ' . hu_dt($b['decided_at']));
-        $pdf->SetFont('DejaVu', 'B', 10);
-        $pdf->Text(72, 666, $by);
+        $pdf->f('I', 8.5); $pdf->ink(21, 92, 59);
+        $pdf->centerText('Elektronikusan engedélyezve: ' . hu_dt($b['decided_at']), $lx1, $lx2, $sy - 20);
+        $pdf->f('B'); $pdf->ink();
+        $pdf->centerText((string)($b['decider_name'] ?? ''), $lx1, $lx2, $sy - 6);
     } elseif ($b['status'] === 'rejected') {
-        $pdf->SetTextColor(161, 40, 40);
-        $pdf->SetFont('DejaVu', 'B', 10);
-        $pdf->Text(72, 666, 'ELUTASÍTVA – ' . hu_dt($b['decided_at']));
+        $pdf->f('B'); $pdf->ink(161, 40, 40);
+        $pdf->centerText('ELUTASÍTVA – ' . hu_dt($b['decided_at']), $lx1, $lx2, $sy - 6);
     } elseif ($b['status'] === 'cancelled') {
-        $pdf->SetTextColor(90, 96, 112);
-        $pdf->SetFont('DejaVu', 'B', 10);
-        $pdf->Text(72, 666, 'LEMONDVA');
+        $pdf->f('B'); $pdf->ink(90, 90, 90);
+        $pdf->centerText('LEMONDVA', $lx1, $lx2, $sy - 6);
+    } else {
+        $pdf->f('I', 9.5); $pdf->ink(120, 120, 120);
+        $pdf->centerText('engedélyezésre vár', $lx1, $lx2, $sy - 6);
     }
+    $pdf->dots($lx1, $lx2, $sy);
+    $pdf->f(); $pdf->ink();
+    $pdf->centerText($role, $lx1, $lx2, $sy + 15);
 
-    // Reference
-    $pdf->SetTextColor(90, 96, 112);
-    $pdf->SetFont('DejaVu', '', 8);
-    $pdf->Text(420, 60, 'Azonosító: ' . $b['ref']);
+    // ---- Lábléc ----
+    $pdf->f('I', 9.5); $pdf->ink();
+    $pdf->Text($L, 760, '* Aláhúzással kérjük jelezni.');
+    $pdf->SetDrawColor(200, 200, 200); $pdf->SetLineWidth(0.5);
+    $pdf->Line($L, 790, $R, 790);
+    $pdf->f('', 8); $pdf->ink(120, 120, 120);
+    $pdf->centerText('Teremfoglaló · ' . $b['ref'] . ' · készült: ' . date('Y. m. d. H:i'), $L, $R, 803);
 
     $path = booking_pdf_path($b);
     $pdf->Output('F', $path);

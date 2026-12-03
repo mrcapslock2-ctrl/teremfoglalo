@@ -211,7 +211,7 @@ case 'pdf':
     $b = booking((int)get('id'));
     if (!$b || ((int)$b['user_id'] !== (int)$me['id'] && !is_staff($me))) { http_response_code(404); exit('Nem található.'); }
     $p = booking_pdf_path($b);
-    if (!is_file($p)) $p = generate_booking_pdf($b);
+    try { $p = generate_booking_pdf($b); } catch (Throwable $e) { app_log('PDF hiba: ' . $e->getMessage()); if (!is_file($p)) { http_response_code(500); exit('A PDF most nem készíthető el.'); } }
     header('Content-Type: application/pdf');
     header('Content-Disposition: inline; filename="rendezvenybejelento-' . $b['ref'] . '.pdf"');
     readfile($p);
