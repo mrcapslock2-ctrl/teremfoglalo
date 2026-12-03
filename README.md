@@ -8,6 +8,7 @@
 - **Értesítések:** e-mail (a PDF-fel) és push értesítés (telefonon és gépen) új kérelemről, valamint döntésről.
 - **Admin:** az összes foglalás (ki rögzítette és mikor), CSV export, felhasználók meghívása, termek kezelése.
 - **Főadmin:** beállítások (levelezés, címzettek), valamint **oldalfrissítés .zip feltöltésével** automatikus mentéssel és visszaállítással.
+- **Beküldés után köszönő ablak és állapotsáv:** csomagkövetés-szerű sáv (Beküldve → Jóváhagyásra vár → Engedélyezve → Rendezvény). A főoldalon a saját foglalások állapota látszik, amíg a rendezvény le nem zárul.
 - **Telefonos app:** a Teremfoglaló telepíthető a kezdőképernyőre (Android: Telepítés gomb, iPhone: Megosztás › Főképernyőhöz adás). Gyorsmenü: Új foglalás, Naptár, Foglalásaim; offline oldal.
 - **Szerkeszthető e-mailek:** Beállítások › E-mail szövegek – a kiküldött levelek tárgya, szövege és gombja mezőkkel ({nev}, {terem}, {datum}…), előnézettel, próba levéllel.
 - **Tevékenységnapló:** ki mit csinált és mikor (belépés, foglalás, jóváhagyás, beállítások), szűrés és CSV export; 2 évig őrizzük.

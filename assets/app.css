@@ -212,3 +212,72 @@ textarea.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;f
 html.is-app .topbar{padding-top:env(safe-area-inset-top)}
 html.is-app body{padding-bottom:env(safe-area-inset-bottom)}
 html.is-app .foot{display:none}
+
+/* ---- Állapotsáv (csomagkövetés-szerű) ---- */
+.trk{position:relative;display:grid;grid-template-columns:repeat(4,1fr);min-width:0}
+.trk-line,.trk-fill{position:absolute;left:12.5%;top:15px;height:4px;border-radius:4px}
+.trk-line{right:12.5%;background:#E3E5EA}
+.trk-fill{width:0;background:#F28C28;animation:trkfill 1s ease-out .3s forwards}
+.trk-bad .trk-fill{background:linear-gradient(90deg,#F28C28 50%,#C23A3A 50%)}
+@keyframes trkfill{to{width:var(--f)}}
+.trk-step{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;min-width:0}
+.trk-dot{width:34px;height:34px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:#F3F5F9;border:2px solid #D5D9E2;box-shadow:0 0 0 4px #fff;margin-bottom:4px}
+.trk-step.done .trk-dot{background:#F28C28;border-color:#F28C28}
+.trk-step.active .trk-dot,.trk-step.next .trk-dot{background:#fff;border:3px solid #F28C28}
+.trk-step.active .trk-dot span,.trk-step.next .trk-dot span{width:10px;height:10px;border-radius:50%;background:#F28C28}
+.trk-step.next .trk-dot span{background:#F9C48F}
+.trk-step.active .trk-dot{animation:trkpulse 1.8s ease-out 1s infinite}
+.trk-step.bad .trk-dot{background:#C23A3A;border-color:#C23A3A}
+.trk-step.off{opacity:.55}.trk-step.off .trk-l{text-decoration:line-through}
+@keyframes trkpulse{0%{box-shadow:0 0 0 4px #fff,0 0 0 4px rgba(242,140,40,.55)}100%{box-shadow:0 0 0 4px #fff,0 0 0 16px rgba(242,140,40,0)}}
+.trk-l{font-size:13px;font-weight:700;color:#0F2342;line-height:1.2}
+.trk-step.active .trk-l{color:#B35F0B}.trk-step.bad .trk-l{color:#A12828}
+.trk-step.todo .trk-l,.trk-step.off .trk-l{font-weight:600;color:#5A6070}
+.trk-s{font-size:12px;color:#5A6070;line-height:1.2}
+.trk-step.todo .trk-s{color:#8A90A0}
+@media (max-width:520px){.trk-step{padding:0 1px}.trk-l{font-size:10.5px;letter-spacing:-.1px}.trk-s{font-size:10px}.trk-dot{width:30px;height:30px}.trk-line,.trk-fill{top:13px}}
+@media (prefers-reduced-motion:reduce){.trk-fill{animation:none;width:var(--f)}.trk-step.active .trk-dot{animation:none}}
+
+/* Főoldal: foglalásaid állapota */
+.tracklist{display:flex;flex-direction:column;gap:10px;margin:0 0 24px}
+.tracklist-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.tracklist-h h2{margin:0;font-size:18px}
+.trackcard{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2fr);gap:20px;align-items:center;background:#fff;border:1px solid #E3E5EA;border-left:4px solid #F28C28;border-radius:14px;padding:16px 20px;color:inherit;text-decoration:none;transition:box-shadow .15s,transform .15s}
+.trackcard:hover{box-shadow:0 6px 20px rgba(15,35,66,.10);transform:translateY(-1px)}
+.trackcard.is-bad{border-left-color:#C23A3A}
+.trackcard-info{display:flex;flex-direction:column;gap:3px;min-width:0}
+.trackcard-room{font-weight:700;color:#0F2342;display:flex;align-items:center;gap:8px}
+.trackcard-room .dot{width:10px;height:10px;border-radius:3px;flex:none}
+.trackcard-when{font-size:14px}.trackcard-title{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:760px){.trackcard{grid-template-columns:1fr;gap:14px;padding:14px}}
+
+/* Köszönő ablak */
+html.modal-open{overflow:hidden}
+.sentmodal{position:fixed;inset:0;z-index:200;background:rgba(15,35,66,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:24px;animation:smfade .25s ease-out both}
+.sentmodal.closing{animation:smfade .2s ease-in reverse both}
+.sentcard{width:100%;max-width:560px;max-height:100%;overflow:auto;background:#fff;border-radius:20px;box-shadow:0 24px 64px rgba(15,35,66,.35);animation:smpop .45s cubic-bezier(.2,.9,.3,1.2) both}
+.sent-head{position:relative;background:#0F2342;color:#fff;padding:28px 28px 24px;display:flex;flex-direction:column;gap:10px}
+.sent-head h2{margin:0;font-size:26px;color:#fff}
+.sent-head p{margin:0;color:#C9D2E3;line-height:1.5}.sent-head p strong{color:#fff}
+.sent-check{width:56px;height:56px;border-radius:50%;background:#F28C28;display:flex;align-items:center;justify-content:center;animation:smring 1.6s ease-out .3s 1}
+.sent-check path{stroke-dasharray:24;stroke-dashoffset:24;animation:smdraw .5s ease-out .35s forwards}
+.sent-ref{position:absolute;top:24px;right:24px;font-size:12px;font-weight:600;letter-spacing:.04em;color:#C9D2E3;background:rgba(255,255,255,.08);padding:6px 10px;border-radius:8px}
+.sent-body{padding:24px 28px 4px}
+.sent-cap{font-size:12px;font-weight:700;letter-spacing:.08em;color:#5A6070;text-transform:uppercase;margin-bottom:16px}
+.sent-box{margin-top:20px;background:#F3F5F9;border-left:4px solid #F28C28;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:3px;font-size:14px}
+.sent-box strong{color:#0F2342;font-size:15px}
+.sent-note{margin:14px 0 0;display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#4A4F5C;line-height:1.45}.sent-note svg{flex:none;margin-top:1px}
+.sent-foot{padding:20px 28px 26px;display:flex;gap:10px;flex-wrap:wrap}
+.sent-foot .btn{flex:1 1 180px;justify-content:center;text-align:center}
+@keyframes smfade{from{opacity:0}to{opacity:1}}
+@keyframes smpop{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes smdraw{to{stroke-dashoffset:0}}
+@keyframes smring{0%{box-shadow:0 0 0 0 rgba(242,140,40,.6)}100%{box-shadow:0 0 0 18px rgba(242,140,40,0)}}
+@media (max-width:560px){
+  .sentmodal{align-items:flex-end;padding:0}
+  .sentcard{border-radius:20px 20px 0 0;max-height:92vh;animation-name:smup}
+  .sent-head{padding:24px 20px 20px}.sent-head h2{font-size:23px}.sent-ref{top:20px;right:16px}
+  .sent-body{padding:20px 16px 4px}.sent-foot{padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+}
+@keyframes smup{from{transform:translateY(100%)}to{transform:none}}
+.trkwrap{padding:8px 0 4px}

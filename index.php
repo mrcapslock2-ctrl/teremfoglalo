@@ -122,7 +122,8 @@ case 'calendar':
     $monday = date('Y-m-d', strtotime('monday this week', strtotime($wk)));
     $friday = date('Y-m-d', strtotime($monday . ' +4 days'));
     $events = $roomId ? week_bookings($roomId, $monday, $friday) : [];
-    view('calendar', compact('me', 'rooms', 'roomId', 'monday', 'friday', 'events'), 'Naptár');
+    $openBookings = open_bookings_for($me);
+    view('calendar', compact('me', 'rooms', 'roomId', 'monday', 'friday', 'events', 'openBookings'), 'Naptár');
     break;
 
 // ---------- New booking (rendezvénybejelentő) ----------
@@ -169,7 +170,8 @@ case 'new':
                 audit('booking_created', $b['ref'] . ' – ' . $b['title'] . ' (' . $b['room_name'] . ', ' . $b['bdate'] . ' ' . $b['start_time'] . ')');
                 try { generate_booking_pdf($b); } catch (Throwable $e) { app_log('PDF hiba: ' . $e->getMessage()); }
                 try { notify_new_booking($b); } catch (Throwable $e) { app_log('Értesítés hiba: ' . $e->getMessage()); }
-                redirect(url('booking', ['id' => $id, 'new' => 1]));
+                $_SESSION['sent_modal'] = ['id' => $id, 'count' => 1];
+                redirect(url('calendar', ['room' => $b['room_id'], 'week' => $b['bdate']]));
             }
             [$ids, $skipped] = create_series($data, $me, $repeat === 'weekly' ? 7 : 14, $until);
             if ($ids) audit('booking_series', $data['title'] . ' – ' . count($ids) . ' alkalom, ' . $data['bdate'] . '-tól');
@@ -177,7 +179,8 @@ case 'new':
                 $errors[] = 'Egyik alkalom sem foglalható, mert mindegyik ütközik egy engedélyezett foglalással.';
             } else {
                 if ($skipped) flash('Ezek a napok kimaradtak, mert a terem akkor már foglalt: ' . implode(', ', array_map('hu_short', $skipped)) . '.', 'bad');
-                redirect(url('booking', ['id' => $ids[0], 'new' => 1]));
+                $_SESSION['sent_modal'] = ['id' => $ids[0], 'count' => count($ids)];
+                redirect(url('calendar', ['room' => $data['room_id'], 'week' => $data['bdate']]));
             }
         }
     }

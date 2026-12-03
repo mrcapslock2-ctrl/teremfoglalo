@@ -235,3 +235,81 @@ function series_bookings(?string $series): array
     if (!$series) return [];
     return q('SELECT id, bdate, start_time, end_time, status FROM bookings WHERE series_id = ? ORDER BY bdate', [$series])->fetchAll();
 }
+
+/** Has the event not ended yet? */
+function booking_open(array $b): bool
+{
+    return ($b['bdate'] . ' ' . $b['end_time']) > date('Y-m-d H:i');
+}
+
+/** Package-tracking style status bar: Beküldve → Jóváhagyás → Engedélyezve → Rendezvény. */
+function booking_tracker(array $b): string
+{
+    $group = APPROVER_ROLES[$b['approver_role'] ?? ''] ?? 'Jóváhagyó';
+    $now = date('Y-m-d H:i');
+    $start = $b['bdate'] . ' ' . $b['start_time'];
+    $end = $b['bdate'] . ' ' . $b['end_time'];
+    $when = hu_short($b['bdate']) . ' ' . $b['start_time'];
+    $created = substr((string)$b['created_at'], 0, 10) === date('Y-m-d') ? 'ma ' . substr((string)$b['created_at'], 11, 5) : hu_short(substr((string)$b['created_at'], 0, 10));
+    $decided = $b['decided_at'] ? hu_short(substr((string)$b['decided_at'], 0, 10)) : '';
+    $s = [
+        ['done', 'Beküldve', $created],
+        ['todo', 'Jóváhagyás', $group],
+        ['todo', 'Engedélyezve', 'értesítünk'],
+        ['todo', 'Rendezvény', $when],
+    ];
+    $fill = 0; $bad = false;
+    switch ($b['status']) {
+        case 'pending':
+            $s[1] = ['active', 'Jóváhagyásra vár', $group]; $fill = 1;
+            break;
+        case 'approved':
+            $s[1] = ['done', 'Jóváhagyva', $group];
+            $s[2] = ['done', 'Engedélyezve', $decided];
+            $fill = 2;
+            if ($now >= $end) { $s[3] = ['done', 'Lezajlott', $when]; $fill = 3; }
+            elseif ($now >= $start) { $s[3] = ['active', 'Most zajlik', 'eddig: ' . $b['end_time']]; $fill = 3; }
+            else $s[3] = ['next', 'Rendezvény', $when];
+            break;
+        case 'rejected':
+            $s[1] = ['done', 'Elbírálva', $group];
+            $s[2] = ['bad', 'Elutasítva', $decided];
+            $s[3] = ['off', 'Rendezvény', 'elmarad'];
+            $fill = 2; $bad = true;
+            break;
+        case 'cancelled':
+            $s[1] = ['off', 'Jóváhagyás', ''];
+            $s[2] = ['bad', 'Lemondva', ''];
+            $s[3] = ['off', 'Rendezvény', 'elmarad'];
+            $fill = 0; $bad = true;
+            break;
+    }
+    $icons = [
+        'done' => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0F2342" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>',
+        'bad' => '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+        'active' => '<span></span>', 'next' => '<span></span>', 'todo' => '', 'off' => '',
+    ];
+    $h = '<div class="trk' . ($bad ? ' trk-bad' : '') . '" role="list" aria-label="A foglalás állapota"><div class="trk-line"></div><div class="trk-fill" style="--f:' . ($fill * 25) . '%"></div>';
+    foreach ($s as [$st, $label, $sub]) {
+        $h .= '<div class="trk-step ' . $st . '" role="listitem"' . ($st === 'active' ? ' aria-current="step"' : '') . '><div class="trk-dot">' . $icons[$st] . '</div><div class="trk-l">' . e($label) . '</div><div class="trk-s">' . e($sub) . '</div></div>';
+    }
+    return $h . '</div>';
+}
+
+/** The user's own bookings that are still open (not ended) – one row per series. */
+function open_bookings_for(array $user, int $limit = 6): array
+{
+    $rows = q("SELECT b.*, r.name AS room_name, r.color AS room_color, r.approver_role FROM bookings b JOIN rooms r ON r.id = b.room_id
+               WHERE b.user_id = ? AND b.status IN ('pending', 'approved', 'rejected') AND b.bdate >= ? ORDER BY b.bdate, b.start_time", [$user['id'], date('Y-m-d')])->fetchAll();
+    $out = []; $seen = [];
+    foreach ($rows as $r) {
+        if (!booking_open($r)) continue;
+        if ($r['series_id']) {
+            if (isset($seen[$r['series_id']])) { $out[$seen[$r['series_id']]]['_more']++; continue; }
+            $seen[$r['series_id']] = count($out);
+        }
+        $r['_more'] = 0;
+        $out[] = $r;
+    }
+    return array_slice($out, 0, $limit);
+}

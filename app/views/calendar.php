@@ -43,6 +43,21 @@ $toMin = fn($t) => (int)substr($t, 0, 2) * 60 + (int)substr($t, 3, 2);
     <a class="btn" href="<?= e(url('calendar_feeds')) ?>"><?= google_logo() ?> Saját naptárba</a>
   </div>
 </div>
+<?php if (!empty($openBookings)): ?>
+<section class="tracklist" aria-label="Folyamatban lévő foglalásaid">
+  <div class="tracklist-h"><h2>Foglalásaid állapota</h2><a class="small" href="<?= e(url('my')) ?>">Összes foglalásom</a></div>
+  <?php foreach ($openBookings as $ob): ?>
+  <a class="trackcard<?= $ob['status'] === 'rejected' ? ' is-bad' : '' ?>" href="<?= e(url('booking', ['id' => $ob['id']])) ?>">
+    <div class="trackcard-info">
+      <div class="trackcard-room"><span class="dot" style="background:<?= e($ob['room_color']) ?>"></span><?= e($ob['room_name']) ?></div>
+      <div class="trackcard-when"><?= e(hu_date($ob['bdate'])) ?> · <?= e($ob['start_time'] . '–' . $ob['end_time']) ?></div>
+      <div class="trackcard-title muted"><?= e($ob['title']) ?><?= $ob['_more'] ? ' · +' . (int)$ob['_more'] . ' alkalom' : '' ?></div>
+    </div>
+    <?= booking_tracker($ob) ?>
+  </a>
+  <?php endforeach; ?>
+</section>
+<?php endif; ?>
 
 <div class="roomcards">
   <?php foreach ($rooms as $rm): [$free, $txt] = room_status_now((int)$rm['id']); $on = (int)$rm['id'] === $roomId; ?>

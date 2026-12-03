@@ -13,6 +13,8 @@ $canCancel = ($own || is_admin($me)) && in_array($b['status'], ['pending', 'appr
       <div class="row between"><h1><?= e($b['title']) ?></h1><?= status_badge($b['status']) ?></div>
     <?php endif; ?>
 
+    <div class="trkwrap"><?= booking_tracker($b) ?></div>
+
     <div class="dl">
       <div class="dl-head"><span class="muted">Foglalási azonosító</span><strong class="mono"><?= e($b['ref']) ?></strong></div>
       <dl>

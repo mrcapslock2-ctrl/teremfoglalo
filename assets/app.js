@@ -157,3 +157,16 @@
   if (standalone) document.documentElement.classList.add('is-app');
   refresh();
 })();
+
+/* ---- Beküldés utáni köszönő ablak ---- */
+(function () {
+  var m = document.getElementById('sent-modal');
+  if (!m) return;
+  var prev = document.activeElement;
+  document.documentElement.classList.add('modal-open');
+  function close() { m.classList.add('closing'); document.documentElement.classList.remove('modal-open'); setTimeout(function () { m.remove(); if (prev && prev.focus) prev.focus(); }, 220); }
+  m.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', close); });
+  m.addEventListener('click', function (e) { if (e.target === m) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.body.contains(m)) close(); });
+  var f = m.querySelector('[data-close]'); if (f) setTimeout(function () { f.focus(); }, 50);
+})();
