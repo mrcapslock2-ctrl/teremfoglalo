@@ -39,6 +39,8 @@ const STATUSES = [
     'approved' => ['Engedélyezve', 'st-ok'],
     'rejected' => ['Elutasítva', 'st-bad'],
     'cancelled' => ['Lemondva', 'st-muted'],
+    'hold' => ['Előfoglalás', 'st-hold'],
+    'expired' => ['Lejárt előfoglalás', 'st-muted'],
 ];
 
 const HU_MONTHS = ['', 'január', 'február', 'március', 'április', 'május', 'június', 'július', 'augusztus', 'szeptember', 'október', 'november', 'december'];

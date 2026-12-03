@@ -20,6 +20,7 @@ function audit(string $action, string $detail = '', ?array $user = null): void
 }
 
 const AUDIT_LABELS = [
+    'booking_hold' => 'Előfoglalás',
     'feedback' => 'Visszajelzés', 'duty_settings' => 'Szolgáltatás-felelősök módosítva', 'duty_sent' => 'Napi feladatlista kiküldve',
     'login' => 'Belépés', 'login_failed' => 'Sikertelen belépés', 'logout' => 'Kilépés', 'password' => 'Jelszócsere', 'password_reset' => 'Jelszó-visszaállítás kérése',
     'invite_accepted' => 'Fiók aktiválva', 'profile' => 'Profil módosítva',

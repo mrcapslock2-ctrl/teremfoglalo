@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 function db(): PDO
 {
@@ -211,7 +211,12 @@ function migrate(): void
     if ($current < 5) {
         try { db()->exec('ALTER TABLE bookings ADD COLUMN archived INT NOT NULL DEFAULT 0'); } catch (Throwable $e) { /* already there */ }
     }
-    // Further migrations: if ($current < 6) { ... } – keep each step idempotent.
+    if ($current < 6) {
+        foreach (['hold_until VARCHAR(19) NULL', 'hold_warned INT NOT NULL DEFAULT 0'] as $col) {
+            try { db()->exec('ALTER TABLE bookings ADD COLUMN ' . $col); } catch (Throwable $e) { /* already there */ }
+        }
+    }
+    // Further migrations: if ($current < 7) { ... } – keep each step idempotent.
     if ($current < SCHEMA_VERSION) {
         set_setting('schema_version', (string)SCHEMA_VERSION);
     }

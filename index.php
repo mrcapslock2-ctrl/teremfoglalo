@@ -114,6 +114,7 @@ case 'invite':
 case '':
 case 'calendar':
     $me = require_login();
+    try { process_holds(); } catch (Throwable $e) { app_log('Előfoglalás hiba: ' . $e->getMessage()); }
     $rooms = rooms();
     $roomId = (int)(get('room') ?: ($_SESSION['room'] ?? ($rooms[0]['id'] ?? 0)));
     if (!array_filter($rooms, fn($x) => (int)$x['id'] === $roomId)) $roomId = (int)($rooms[0]['id'] ?? 0);
@@ -149,14 +150,39 @@ case 'new':
         'email' => $me['email'], 'entry_name' => $me['entry_name'], 'services' => [], 'other_needs' => '',
         'repeat' => 'none', 'repeat_until' => '',
     ];
+    if ($edit && $edit['status'] === 'hold') {
+        foreach (['organizer', 'contact_name', 'phone', 'email', 'entry_name'] as $k) if (trim((string)$in[$k]) === '') $in[$k] = $me[$k] ?? '';
+        if ((int)$in['headcount'] < 1) $in['headcount'] = '';
+    }
     if ($method === 'POST') {
         $in = $_POST;
         if ($edit) $in['id'] = $edit['id'];
+        $isHold = post('mode') === 'hold' && (!$edit || $edit['status'] === 'hold');
+        if (!$isHold) $in['mode'] = 'final';
         [$data, $errors] = validate_booking($in, $me);
+        if (!$errors && $isHold && !$edit && active_holds_count($me) >= HOLD_MAX_PER_USER) {
+            $errors[] = 'Egyszerre legfeljebb ' . HOLD_MAX_PER_USER . ' előfoglalásod lehet. Véglegesíts vagy engedj el egyet a meglévők közül.';
+        }
+        if (!$errors && $isHold) {
+            if ($edit) {
+                update('bookings', $data + ['updated_at' => now()], 'id = ?', [$edit['id']]);
+                booking_log((int)$edit['id'], 'modified', 'Előfoglalást módosította', (int)$me['id']);
+                flash('Előfoglalás mentve. ' . hold_left_text((string)$edit['hold_until']) . '-ig érvényes.');
+                redirect(url('booking', ['id' => $edit['id']]));
+            }
+            $id = create_booking($data, $me, true);
+            $b = booking($id);
+            audit('booking_hold', $b['ref'] . ' – ' . $b['title'] . ' (' . $b['room_name'] . ', ' . $b['bdate'] . ' ' . $b['start_time'] . ')');
+            try { tpl_mail('elofoglalas', $b['email'], tpl_vars_from_booking($b) + ['{lejar}' => hold_left_text((string)$b['hold_until'])], $b, abs_url('new', ['edit' => $id])); } catch (Throwable $e) { app_log('Értesítés hiba: ' . $e->getMessage()); }
+            $_SESSION['sent_modal'] = ['id' => $id, 'count' => 1, 'hold' => true];
+            redirect(url('calendar', ['room' => $b['room_id'], 'week' => $b['bdate']]));
+        }
         if (!$errors && $edit) {
+            $wasHold = $edit['status'] === 'hold';
             $changes = update_booking((int)$edit['id'], $data, $me);
-            audit('booking_modified', $edit['ref'] . ' – ' . $data['title']);
-            if ((int)$edit['user_id'] === (int)$me['id']) $_SESSION['sent_modal'] = ['id' => $edit['id'], 'count' => 1, 'mod' => true, 'changes' => $changes];
+            audit($wasHold ? 'booking_created' : 'booking_modified', $edit['ref'] . ' – ' . $data['title'] . ($wasHold ? ' (előfoglalásból)' : ''));
+            if ($wasHold) $_SESSION['sent_modal'] = ['id' => $edit['id'], 'count' => 1];
+            elseif ((int)$edit['user_id'] === (int)$me['id']) $_SESSION['sent_modal'] = ['id' => $edit['id'], 'count' => 1, 'mod' => true, 'changes' => $changes];
             else flash('A foglalást módosítottad. Újra jóváhagyásra került, a jóváhagyó és a bejelentő értesítést kapott.');
             redirect(url('booking', ['id' => $edit['id']]));
         }
@@ -192,7 +218,7 @@ case 'new':
 case 'conflicts':
     require_login();
     $c = conflicts((int)get('room'), get('date'), get('start'), get('end'));
-    json_out(['blocked' => blocked_reason((int)get('room'), get('date'), get('start'), get('end')), 'busy' => count(array_filter($c, fn($x) => $x['status'] === 'approved')) > 0, 'pending' => count(array_filter($c, fn($x) => $x['status'] === 'pending'))]);
+    json_out(['blocked' => blocked_reason((int)get('room'), get('date'), get('start'), get('end')), 'busy' => count(array_filter($c, fn($x) => in_array($x['status'], ['approved', 'hold'], true))) > 0, 'pending' => count(array_filter($c, fn($x) => $x['status'] === 'pending'))]);
 
 // ---------- Booking view / PDF ----------
 case 'booking':
@@ -200,7 +226,7 @@ case 'booking':
     $b = booking((int)get('id'));
     if (!$b || ((int)$b['user_id'] !== (int)$me['id'] && !is_staff($me))) { view('message', ['msg' => 'A foglalás nem található.'], 'Nem található'); break; }
     if ($method === 'POST' && post('action') === 'cancel') {
-        if (cancel_booking((int)$b['id'], $me)) { audit('booking_cancelled', $b['ref'] . ' – ' . $b['title']); flash('A foglalást lemondtad.'); }
+        if (cancel_booking((int)$b['id'], $me)) { audit('booking_cancelled', $b['ref'] . ' – ' . $b['title'] . ($b['status'] === 'hold' ? ' (előfoglalás elengedve)' : '')); flash($b['status'] === 'hold' ? 'Elengedted az előfoglalást, az időpont felszabadult.' : 'A foglalást lemondtad.'); }
         redirect(url('booking', ['id' => $b['id']]));
     }
     view('booking', ['me' => $me, 'b' => $b, 'logs' => booking_logs((int)$b['id']), 'isNew' => get('new') === '1'], 'Foglalás ' . $b['ref']);

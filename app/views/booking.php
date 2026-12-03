@@ -14,6 +14,15 @@ $canCancel = ($own || is_admin($me)) && in_array($b['status'], ['pending', 'appr
     <?php endif; ?>
 
     <div class="trkwrap"><?= booking_tracker($b) ?></div>
+    <?php if ($b['status'] === 'hold'): ?>
+      <div class="holdbar">
+        <div><strong>Előfoglalás</strong> – <?= e(hold_left_text((string)$b['hold_until'])) ?>-ig a tiéd. Még nem ment jóváhagyásra.</div>
+        <?php if ($own): ?><div class="row wr">
+          <a class="btn primary sm" href="<?= e(url('new', ['edit' => $b['id']])) ?>">Véglegesítés</a>
+          <form method="post" action="<?= e(url('booking', ['id' => $b['id']])) ?>"><?= csrf_field() ?><input type="hidden" name="action" value="cancel"><button class="btn sm">Elengedem</button></form>
+        </div><?php endif; ?>
+      </div>
+    <?php endif; ?>
     <?php if ($b['status'] === 'approved' && !booking_open($b) && ($own || is_staff($me))): ?>
       <div class="fbbox">
         <div><strong>Visszajelzés</strong> <?= $b['fb_at'] ? feedback_summary_html($b) : '<span class="muted">még nem érkezett</span>' ?></div>
@@ -26,10 +35,11 @@ $canCancel = ($own || is_admin($me)) && in_array($b['status'], ['pending', 'appr
       <dl>
         <dt>Terem</dt><dd><?= e($b['room_name']) ?></dd>
         <dt>Időpont</dt><dd><?= e(hu_date($b['bdate'])) ?> · <?= e($b['start_time'] . '–' . $b['end_time']) ?></dd>
-        <dt>Rendezvény</dt><dd><?= e($b['title']) ?> (<?= (int)$b['headcount'] ?> fő)</dd>
-        <dt>Szervező</dt><dd><?= e($b['organizer']) ?></dd>
-        <dt>Kapcsolattartó</dt><dd><?= e($b['contact_name']) ?>, <?= e($b['phone']) ?>, <?= e($b['email']) ?></dd>
-        <dt>Beléptetés</dt><dd><?= e($b['entry_name']) ?></dd>
+        <?php $later = '<span class="muted">' . ($b['status'] === 'hold' ? 'véglegesítéskor adod meg' : '—') . '</span>'; ?>
+        <dt>Rendezvény</dt><dd><?= e($b['title']) ?><?= (int)$b['headcount'] ? ' (' . (int)$b['headcount'] . ' fő)' : '' ?></dd>
+        <dt>Szervező</dt><dd><?= $b['organizer'] !== '' ? e($b['organizer']) : $later ?></dd>
+        <dt>Kapcsolattartó</dt><dd><?= e(implode(', ', array_filter([$b['contact_name'], $b['phone'], $b['email']], fn($x) => trim((string)$x) !== ''))) ?></dd>
+        <dt>Beléptetés</dt><dd><?= $b['entry_name'] !== '' ? e($b['entry_name']) : $later ?></dd>
         <dt>Szolgáltatások</dt><dd><?= e(services_text($b['services'])) ?></dd>
         <dt>Egyéb igények</dt><dd><?= nl2br(e($b['other_needs'] ?: '—')) ?></dd>
         <dt>Jóváhagyó</dt><dd><?= e($group) ?><?= $b['decider_name'] ? ' – ' . e($b['decider_name']) . ', ' . e(hu_dt($b['decided_at'])) : '' ?></dd>
@@ -41,9 +51,10 @@ $canCancel = ($own || is_admin($me)) && in_array($b['status'], ['pending', 'appr
       </dl>
     </div>
     <div class="row wr">
-      <a class="btn primary" href="<?= e(url('pdf', ['id' => $b['id']])) ?>" target="_blank">Bejelentő megnyitása (PDF)</a>
+      <?php if (!in_array($b['status'], ['hold', 'expired'], true)): ?><a class="btn primary" href="<?= e(url('pdf', ['id' => $b['id']])) ?>" target="_blank">Bejelentő megnyitása (PDF)</a><?php endif; ?>
       <a class="btn" href="<?= e(url('', ['room' => $b['room_id'], 'week' => $b['bdate']])) ?>">Megnézem a naptárban</a>
-      <?php if (can_edit_booking($b, $me)): ?><a class="btn" href="<?= e(url('new', ['edit' => $b['id']])) ?>">Módosítás</a><?php endif; ?>
+      <?php if (can_edit_booking($b, $me) && $b['status'] !== 'hold'): ?><a class="btn" href="<?= e(url('new', ['edit' => $b['id']])) ?>">Módosítás</a><?php endif; ?>
+      <?php if ($b['status'] === 'expired' && $own): ?><a class="btn primary" href="<?= e(url('new', ['room' => $b['room_id'], 'date' => $b['bdate'], 'start' => $b['start_time'], 'end' => $b['end_time']])) ?>">Újra lefoglalom</a><?php endif; ?>
       <?php if ($canCancel): ?>
       <form method="post" onsubmit="return confirm('Biztosan lemondod a foglalást?')"><?= csrf_field() ?><input type="hidden" name="action" value="cancel"><button class="btn danger">Lemondás</button></form>
       <?php endif; ?>

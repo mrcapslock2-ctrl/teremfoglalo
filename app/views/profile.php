@@ -27,6 +27,15 @@
         <?php if ($pushCount): ?><form method="post" action="<?= e(url('push_test')) ?>"><?= csrf_field() ?><button class="btn sm">Teszt küldése</button></form><?php endif; ?>
       </div>
       <p class="muted small">Bekapcsolt eszközök: <?= (int)$pushCount ?>. iPhone-on előbb add a Teremfoglalót a Főképernyőhöz (Megosztás › Főképernyőhöz adás), és onnan nyisd meg.</p>
+      <div class="themepick">
+        <strong>Megjelenés</strong>
+        <div class="seg" role="radiogroup" aria-label="Megjelenés">
+          <label><input type="radio" name="theme" value="auto"><span>Automatikus</span></label>
+          <label><input type="radio" name="theme" value="light"><span>Világos</span></label>
+          <label><input type="radio" name="theme" value="dark"><span>Sötét</span></label>
+        </div>
+        <span class="small muted">Az „Automatikus” a telefon vagy a gép beállítását követi. Eszközönként külön megjegyezzük.</span>
+      </div>
       <div class="installcard" id="install-card">
         <img src="assets/icon-192.png" alt="" width="48" height="48" class="appicon">
         <div class="stack" style="gap:4px;flex:1">

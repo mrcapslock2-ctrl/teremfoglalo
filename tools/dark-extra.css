@@ -1,0 +1,13 @@
+/* --- kézi kiegészítések --- */
+html.dark .ev.pend{background-image:repeating-linear-gradient(45deg,transparent,transparent 6px,rgba(0,0,0,.28) 6px,rgba(0,0,0,.28) 12px)}
+html.dark .ev.hold{background:repeating-linear-gradient(135deg,#18202d,#18202d 6px,#1d2736 6px,#1d2736 12px)}
+html.dark .trk-step.active .trk-dot{animation-name:trkpulse-d}
+@keyframes trkpulse-d{0%{box-shadow:0 0 0 4px #1f2229,0 0 0 4px rgba(242,140,40,.55)}100%{box-shadow:0 0 0 4px #1f2229,0 0 0 16px rgba(242,140,40,0)}}
+html.dark .sentmodal{background:rgba(0,0,0,.6)}
+html.dark .sent-head{background:#0B1628}
+html.dark img.appicon{filter:none}
+html.dark ::placeholder{color:#7b8190}
+html.dark input[type=date]::-webkit-calendar-picker-indicator,html.dark input[type=time]::-webkit-calendar-picker-indicator{filter:invert(.85)}
+html.dark .topbar{box-shadow:0 1px 0 rgba(255,255,255,.06)}
+html.dark .dot,html.dark .trackcard-room .dot{box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+html.dark .mainnav a.on{color:#fff}

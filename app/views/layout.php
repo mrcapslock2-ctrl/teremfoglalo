@@ -21,6 +21,7 @@ $isActive = fn($r) => $active === $r || ($r === '' && $active === 'calendar') ||
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0F2342">
+<meta name="color-scheme" content="light dark">
 <title><?= e(($pageTitle ? $pageTitle . ' – ' : '') . 'Teremfoglaló') ?></title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -31,7 +32,9 @@ $isActive = fn($r) => $active === $r || ($r === '' && $active === 'calendar') ||
 <meta name="apple-mobile-web-app-title" content="Teremfoglaló">
 <meta name="application-name" content="Teremfoglaló">
 <meta name="format-detection" content="telephone=no">
+<script>(function(){try{var t=localStorage.getItem('theme')||'auto';var d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark');}catch(e){}})();</script>
 <link rel="stylesheet" href="assets/app.css?v=<?= e(APP_VERSION) ?>">
+<link rel="stylesheet" href="assets/dark.css?v=<?= e(APP_VERSION) ?>">
 </head>
 <body data-csrf="<?= e(csrf_token()) ?>">
 <header class="topbar">
@@ -48,6 +51,10 @@ $isActive = fn($r) => $active === $r || ($r === '' && $active === 'calendar') ||
       <?php endforeach; ?>
     </nav>
     <div class="usermenu">
+      <button type="button" class="themebtn" id="themebtn" aria-label="Sötét / világos mód" title="Sötét / világos mód">
+        <svg class="i-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="i-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
       <a href="<?= e(url('profile')) ?>" class="me"><span class="avatar"><?= e(initials($me['contact_name'])) ?></span><span class="me-name"><?= e($me['contact_name']) ?></span></a>
       <form method="post" action="<?= e(url('logout')) ?>"><?= csrf_field() ?><button class="linkbtn">Kilépés</button></form>
     </div>
@@ -102,14 +109,17 @@ $sentModal = null;
 if ($me && !empty($_SESSION['sent_modal']) && !in_preview()) {
     $sm = $_SESSION['sent_modal']; unset($_SESSION['sent_modal']);
     $sb = booking((int)$sm['id']);
-    if ($sb && (int)$sb['user_id'] === (int)$me['id']) $sentModal = $sb + ['_count' => (int)$sm['count'], '_mod' => !empty($sm['mod']), '_changes' => $sm['changes'] ?? []];
+    if ($sb && (int)$sb['user_id'] === (int)$me['id']) $sentModal = $sb + ['_count' => (int)$sm['count'], '_mod' => !empty($sm['mod']), '_changes' => $sm['changes'] ?? [], '_hold' => !empty($sm['hold'])];
 }
 if ($sentModal): $firstName = preg_split('/\s+/u', trim($sentModal['contact_name']))[1] ?? $sentModal['contact_name']; ?>
 <div class="sentmodal" id="sent-modal" role="dialog" aria-modal="true" aria-labelledby="sent-t">
   <div class="sentcard">
     <div class="sent-head">
       <div class="sent-check"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0F2342" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></div>
-      <?php if ($sentModal['_mod']): ?>
+      <?php if ($sentModal['_hold']): ?>
+      <h2 id="sent-t">Előfoglaltad, <?= e($firstName) ?>!</h2>
+      <p>Az időpont <strong><?= e(hold_left_text((string)$sentModal['hold_until'])) ?>-ig</strong> a tiéd, addig senki más nem foglalhatja le. Ha megvannak a részletek, véglegesítsd – akkor megy jóváhagyásra.</p>
+      <?php elseif ($sentModal['_mod']): ?>
       <h2 id="sent-t">Módosítási szándékodat fogadtuk</h2>
       <p>Köszönjük, <?= e($firstName) ?>! A módosított foglalást továbbítottuk <?php $ap = APPROVER_ROLES[$sentModal['approver_role']] ?? null; ?><?= $ap ? 'a <strong>' . e($ap . (preg_match('/[eéiíöőüű][^aáoóuú]*$/u', $ap) ? 'nek' : 'nak')) . '</strong>' : '' ?> jóváhagyásra. Amíg el nem bírálják, a foglalás jóváhagyásra vár.</p>
       <?php else: ?>
@@ -124,15 +134,16 @@ if ($sentModal): $firstName = preg_split('/\s+/u', trim($sentModal['contact_name
       <div class="sent-box">
         <strong><?= e($sentModal['room_name']) ?></strong>
         <span><?= e(hu_date($sentModal['bdate'])) ?> · <?= e($sentModal['start_time'] . '–' . $sentModal['end_time']) ?></span>
-        <span class="muted"><?= e($sentModal['title']) ?> · <?= (int)$sentModal['headcount'] ?> fő</span>
+        <span class="muted"><?= e($sentModal['title']) ?><?= (int)$sentModal['headcount'] ? ' · ' . (int)$sentModal['headcount'] . ' fő' : '' ?></span>
         <?php if ($sentModal['_changes']): ?><span class="sent-chg">Módosítva: <?= e(implode(', ', $sentModal['_changes'])) ?></span><?php endif; ?>
       </div>
       <p class="sent-note"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F2342" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M4 6l8 7 8-7"/></svg>
-        <span><?= $sentModal['_mod'] ? 'A frissített bejelentőt (PDF) elküldtük e-mailben.' : 'A kitöltött bejelentőt (PDF) elküldtük e-mailben.' ?> A döntésről e-mailben és push értesítésben szólunk. Az állapotot a főoldalon is követheted.</span></p>
+        <span><?= $sentModal['_hold'] ? 'A lejárat előtt 2 órával e-mailben és push értesítésben szólunk. Ha nem véglegesíted, az időpont magától felszabadul.' : ($sentModal['_mod'] ? 'A frissített bejelentőt (PDF) elküldtük e-mailben.' : 'A kitöltött bejelentőt (PDF) elküldtük e-mailben.') ?> <?= $sentModal['_hold'] ? '' : 'A döntésről e-mailben és push értesítésben szólunk. Az állapotot a főoldalon is követheted.' ?></span></p>
     </div>
     <div class="sent-foot">
-      <button type="button" class="btn primary" data-close>Rendben</button>
-      <?php if (!$sentModal['_mod']): ?><a class="btn" href="<?= e(url('booking', ['id' => $sentModal['id']])) ?>">Foglalás megtekintése</a><?php endif; ?>
+      <?php if ($sentModal['_hold']): ?><a class="btn primary" href="<?= e(url('new', ['edit' => $sentModal['id']])) ?>">Véglegesítés most</a><button type="button" class="btn" data-close>Később</button><?php else: ?>
+      <button type="button" class="btn primary" data-close>Rendben</button><?php endif; ?>
+      <?php if (!$sentModal['_mod'] && !$sentModal['_hold']): ?><a class="btn" href="<?= e(url('booking', ['id' => $sentModal['id']])) ?>">Foglalás megtekintése</a><?php endif; ?>
     </div>
   </div>
 </div>

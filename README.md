@@ -12,6 +12,8 @@
 - **Napi feladatlista:** Beállítások › Szolgáltatások alatt feladatkörönként (hangosítás, kivetítő, videó… és egyéb igények) megadható, ki kapja reggel a mai teendőit e-mailben. Napközbeni engedélyezésről / lemondásról külön szól. Webes nézet: Összes foglalás › Napi feladatlista (nyomtatható).
 - **Visszajelzés a rendezvény után:** a bejelentő e-mailt, push értesítést és a főoldalon kártyát kap: megtartották-e, értékelés, volt-e gond. A problémát azonnal továbbítjuk; összesítés a Statisztikában.
 - **Elmúlt események a főoldalon:** az utolsó 30 nap lezajlott, elutasított vagy lemondott eseményei; balra húzással (gépen az archiválás ikonnal) eltüntethetők, visszavonás lehetséges. A Foglalásaim oldalon továbbra is megvannak.
+- **Előfoglalás:** egy időpont 24 órára lefoglalható csak címmel; addig más nem foglalhatja le. 2 órával a lejárat előtt értesítés, lejáratkor magától felszabadul. Véglegesítéskor megy jóváhagyásra. Egyszerre legfeljebb 3.
+- **Sötét mód:** a fejlécben a hold/nap ikonnal váltható, a Profilban Automatikus / Világos / Sötét. (Az assets/dark.css az app.css-ből generálódik: tools/gen_dark.py.)
 - **Telefonos app:** a Teremfoglaló telepíthető a kezdőképernyőre (Android: Telepítés gomb, iPhone: Megosztás › Főképernyőhöz adás). Gyorsmenü: Új foglalás, Naptár, Foglalásaim; offline oldal.
 - **Szerkeszthető e-mailek:** Beállítások › E-mail szövegek – a kiküldött levelek tárgya, szövege és gombja mezőkkel ({nev}, {terem}, {datum}…), előnézettel, próba levéllel.
 - **Tevékenységnapló:** ki mit csinált és mikor (belépés, foglalás, jóváhagyás, beállítások), szűrés és CSV export; 2 évig őrizzük.

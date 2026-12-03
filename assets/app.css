@@ -352,3 +352,28 @@ html.modal-open{overflow:hidden}
 .toast button{background:none;border:0;color:#F28C28;font-weight:700;cursor:pointer;font-size:14px;padding:6px}
 @media (max-width:760px){.trackcard.past{padding-right:14px}.trackcard.past .trackcard-info{padding-right:40px}}
 @media (prefers-reduced-motion:reduce){.swipe,.toast,.swipe-card{transition:none!important}}
+
+/* Előfoglalás */
+.st-hold{background:#E8EDF5;color:#14305C;border:1px dashed #14305C}
+.modebar.full{flex:1 1 100%}
+.mode-seg{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mode-seg span{display:flex;flex-direction:column;gap:3px;height:100%;padding:14px 16px;border:2px solid #D5D9E2;border-radius:14px;background:#fff;font-weight:400;cursor:pointer}
+.mode-seg strong{font-size:15px;color:#0F2342}.mode-seg small{font-size:13px;color:#5A6070}
+.mode-seg input:checked+span{border-color:#F28C28;background:#FFF1E3}
+#bform.is-hold .final-only{display:none}
+#bform:not(.is-hold) .final-hide{display:none}
+.holdnote{background:#E8EDF5;border:1px dashed #14305C;font-size:14px;line-height:1.5}
+.holdbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#E8EDF5;border:1px dashed #14305C;border-radius:12px;padding:12px 16px}
+.holdbar form{margin:0}
+.ev.hold{background:repeating-linear-gradient(135deg,#F3F6FB,#F3F6FB 6px,#E6ECF5 6px,#E6ECF5 12px);border:1.5px dashed #14305C;border-left-width:3px;color:#14305C}
+.ev-tag{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;background:#14305C;color:#fff;border-radius:4px;padding:1px 5px;margin-bottom:2px}
+@media (max-width:640px){.mode-seg{grid-template-columns:1fr}}
+
+/* Sötét mód kapcsoló */
+.themebtn{width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.themebtn:hover{background:rgba(255,255,255,.1)}
+.themebtn .i-sun{display:none}
+html.dark .themebtn .i-sun{display:block}html.dark .themebtn .i-moon{display:none}
+html.theme-anim body,html.theme-anim .card,html.theme-anim .trackcard{transition:background-color .25s,color .25s,border-color .25s}
+.themepick{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.themepick .seg span{padding:9px 14px}

@@ -29,6 +29,27 @@ const MAIL_TEMPLATES = [
         'body' => "Kedves {nev}!\n\n**Fogadtuk a foglalásod módosítási szándékát.** A módosított adatokat továbbítottuk jóváhagyásra ({jovahagyo}). Amíg el nem bírálják, a foglalás jóváhagyásra vár.\n\nMódosított adatok: {valtozasok}\n\n{foglalas}\n\nMellékelve küldjük a frissített bejelentőt. A döntésről külön értesítünk.\n\n{gomb}",
         'button' => 'Foglalás megtekintése',
     ],
+    'elofoglalas' => [
+        'label' => 'Előfoglalás rögzítve – a bejelentőnek',
+        'to' => 'A felhasználónak, amikor előfoglal egy időpontot',
+        'subject' => 'Előfoglaltad – {terem}, {datum_rovid} {kezdes}',
+        'body' => "Kedves {nev}!\n\n**Előfoglaltad az időpontot.** {lejar}-ig a tiéd, addig senki más nem foglalhatja le.\n\n{foglalas}\n\nAz előfoglalás még nem megy jóváhagyásra. Add meg a részleteket és küldd be, különben a lejáratkor az időpont felszabadul.\n\n{gomb}",
+        'button' => 'Véglegesítés',
+    ],
+    'elofoglalas_lejar' => [
+        'label' => 'Előfoglalás hamarosan lejár',
+        'to' => 'A felhasználónak, 2 órával az előfoglalás lejárta előtt',
+        'subject' => 'Hamarosan lejár az előfoglalásod – {terem}, {datum_rovid}',
+        'body' => "Kedves {nev}!\n\nAz előfoglalásod **{lejar}** lejár. Ha kell a terem, véglegesítsd most a részletekkel.\n\n{foglalas}\n\n{gomb}",
+        'button' => 'Véglegesítés most',
+    ],
+    'elofoglalas_lejart' => [
+        'label' => 'Előfoglalás lejárt',
+        'to' => 'A felhasználónak, ha nem véglegesítette az előfoglalást',
+        'subject' => 'Lejárt az előfoglalásod – {terem}, {datum_rovid}',
+        'body' => "Kedves {nev}!\n\nAz előfoglalásod lejárt, mert nem véglegesítetted, ezért az időpont felszabadult.\n\n{foglalas}\n\nHa mégis kell, foglald le újra – ha még szabad.\n\n{gomb}",
+        'button' => 'Újra lefoglalom',
+    ],
     'engedelyezve' => [
         'label' => 'Engedélyezve – a bejelentőnek',
         'to' => 'A bejelentőnek, amikor a jóváhagyó engedélyezte',
@@ -127,7 +148,7 @@ const MAIL_PLACEHOLDERS = [
     '{datum}' => 'dátum napnévvel', '{datum_rovid}' => 'rövid dátum (dec. 14.)', '{kezdes}' => 'kezdés', '{befejezes}' => 'befejezés',
     '{letszam}' => 'létszám', '{azonosito}' => 'foglalási azonosító', '{jovahagyo}' => 'Hivatalvezető / Sajtóosztály',
     '{telefon}' => 'telefonszám', '{email}' => 'e-mail cím', '{indoklas}' => 'elutasítás indoka', '{tipus}' => 'új / módosított / ismétlődő',
-    '{alkalmak}' => 'sorozat dátumai', '{alkalmak_szama}' => 'sorozat alkalmainak száma', '{valtozasok}' => 'módosított adatok (módosításnál)', '{foglalas}' => 'a foglalás adatai dobozban', '{lista}' => 'feladatlista (napi listánál)', '{darab}' => 'rendezvények száma (napi listánál)', '{problemak}' => 'jelzett problémák', '{megjegyzes}' => 'visszajelzés megjegyzése', '{gomb}' => 'a gomb (link)',
+    '{alkalmak}' => 'sorozat dátumai', '{alkalmak_szama}' => 'sorozat alkalmainak száma', '{valtozasok}' => 'módosított adatok (módosításnál)', '{foglalas}' => 'a foglalás adatai dobozban', '{lista}' => 'feladatlista (napi listánál)', '{darab}' => 'rendezvények száma (napi listánál)', '{problemak}' => 'jelzett problémák', '{megjegyzes}' => 'visszajelzés megjegyzése', '{lejar}' => 'előfoglalás lejárata', '{gomb}' => 'a gomb (link)',
 ];
 
 function tpl_get(string $key): array
@@ -193,6 +214,6 @@ function tpl_sample_vars(array $sb): array
     return tpl_vars_from_booking($sb) + [
         '{tipus}' => 'Új rendezvénybejelentő', '{alkalmak}' => hu_short($sb['bdate']) . ', ' . hu_short(date('Y-m-d', strtotime($sb['bdate'] . ' +7 days'))), '{alkalmak_szama}' => '2',
         '{valtozasok}' => 'létszám, kezdés', '{darab}' => '2', '{lista}' => duty_list_html([$sb, $b2]),
-        '{problemak}' => 'Kivetítő / prezentáció', '{megjegyzes}' => 'A projektor nem kapcsolt be, laptopról kellett vetíteni.',
+        '{problemak}' => 'Kivetítő / prezentáció', '{lejar}' => 'holnap 21:15', '{megjegyzes}' => 'A projektor nem kapcsolt be, laptopról kellett vetíteni.',
     ];
 }

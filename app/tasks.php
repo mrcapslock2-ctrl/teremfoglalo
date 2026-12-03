@@ -14,6 +14,7 @@ function run_scheduled_tasks(bool $force = false): void
     $last = (int)(setting('tasks_last_run', '0') ?? 0);
     if (!$force && time() - $last < 300) return;
     set_setting('tasks_last_run', (string)time());
+    try { process_holds(); } catch (Throwable $e) { app_log('Előfoglalás hiba: ' . $e->getMessage()); }
     try { send_reminders(); } catch (Throwable $e) { app_log('Emlékeztető hiba: ' . $e->getMessage()); }
     try { send_daily_duties(); } catch (Throwable $e) { app_log('Napi feladatlista hiba: ' . $e->getMessage()); }
     try { send_feedback_requests(); } catch (Throwable $e) { app_log('Visszajelzés-kérés hiba: ' . $e->getMessage()); }

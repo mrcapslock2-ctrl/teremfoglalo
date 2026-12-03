@@ -263,3 +263,22 @@
     });
   });
 })();
+
+/* ---- Sötét / világos mód ---- */
+(function () {
+  var root = document.documentElement, mq = window.matchMedia('(prefers-color-scheme: dark)');
+  function get() { try { return localStorage.getItem('theme') || 'auto'; } catch (e) { return 'auto'; } }
+  function set(t) { try { localStorage.setItem('theme', t); } catch (e) {} apply(); }
+  function apply() {
+    var t = get(), dark = t === 'dark' || (t === 'auto' && mq.matches);
+    root.classList.add('theme-anim'); root.classList.toggle('dark', dark);
+    setTimeout(function () { root.classList.remove('theme-anim'); }, 300);
+    document.querySelectorAll('input[name=theme]').forEach(function (r) { r.checked = r.value === t; });
+    var b = document.getElementById('themebtn'); if (b) b.setAttribute('aria-pressed', dark ? 'true' : 'false');
+  }
+  var btn = document.getElementById('themebtn');
+  if (btn) btn.addEventListener('click', function () { set(root.classList.contains('dark') ? 'light' : 'dark'); });
+  document.querySelectorAll('input[name=theme]').forEach(function (r) { r.addEventListener('change', function () { set(r.value); }); });
+  if (mq.addEventListener) mq.addEventListener('change', function () { if (get() === 'auto') apply(); });
+  apply();
+})();

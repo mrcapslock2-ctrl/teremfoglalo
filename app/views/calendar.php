@@ -148,11 +148,12 @@ $toMin = fn($t) => (int)substr($t, 0, 2) * 60 + (int)substr($t, 3, 2);
               $hgt = max(18, ($toMin($ev['end_time']) - $toMin($ev['start_time'])) * $PX / 60 - 3);
               $cls = $show ? 'ev own' : 'ev busy';
               if ($ev['status'] === 'pending') $cls .= ' pend';
+              if ($ev['status'] === 'hold') $cls .= ' hold';
               $tag = $show ? 'a' : 'div';
           ?>
           <<?= $tag ?> class="<?= $cls ?>" style="top: <?= 52 + $top ?>px; height: <?= $hgt ?>px; left: calc(<?= round($ev['_col'] * 100 / $ev['_cols'], 3) ?>% + 3px); width: calc(<?= round(100 / $ev['_cols'], 3) ?>% - 6px); --rc: <?= e($curRoom['color']) ?>" <?= $show ? 'href="' . e(url('booking', ['id' => $ev['id']])) . '"' : '' ?>>
             <span class="ev-time"><?= e($ev['start_time'] . '–' . $ev['end_time']) ?></span>
-            <span class="ev-title"><?= $show ? e(($own && !$staff ? 'Saját: ' : '') . $ev['title']) : 'Foglalt' ?></span>
+            <span class="ev-title"><?= $ev['status'] === 'hold' ? '<span class="ev-tag">Előfoglalva</span> ' : '' ?><?= $show ? e(($own && !$staff ? 'Saját: ' : '') . $ev['title']) : ($ev['status'] === 'hold' ? '' : 'Foglalt') ?></span>
             <?php if ($staff && $show): ?><span class="ev-who"><?= e($ev['creator_name']) ?></span><?php endif; ?>
           </<?= $tag ?>>
           <?php endforeach; ?>
