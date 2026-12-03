@@ -33,7 +33,7 @@ function duty_contacts(): array
 function booking_duties(array $b): array
 {
     $d = array_values(array_intersect(array_filter(explode(',', (string)$b['services'])), array_keys(SERVICES)));
-    if (trim((string)$b['other_needs']) !== '') $d[] = 'egyeb';
+    if (trim((string)($b['other_needs'] ?? '')) !== '') $d[] = 'egyeb';
     return $d;
 }
 

@@ -183,7 +183,7 @@ function tpl_sample_booking(): array
         'id' => 0, 'ref' => 'TF-2026-0412', 'title' => 'Szakpolitikai kerekasztal', 'room_name' => 'Konferenciaterem', 'approver_role' => 'hv',
         'bdate' => date('Y-m-d', strtotime('+7 days')), 'start_time' => '10:00', 'end_time' => '12:00', 'headcount' => 40,
         'contact_name' => 'Kovács Anna', 'phone' => '+36 1 441 0000', 'email' => 'anna.kovacs@pelda.hu',
-        'services' => 'hang,kivetito', 'reject_reason' => 'A terem erre az időpontra már foglalt.',
+        'services' => 'hang,kivetito', 'other_needs' => '', 'series_id' => null, 'reject_reason' => 'A terem erre az időpontra már foglalt.',
     ];
 }
 
