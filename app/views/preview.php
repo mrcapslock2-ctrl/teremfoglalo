@@ -5,8 +5,8 @@ $rl = fn($k) => $by[$k] ? 'Jóváhagyja: ' . implode(', ', $by[$k]) . '.' : 'Jel
 $roles = [
   'user' => ['Munkatárs', 'Termet foglal és bejelentőt küld.', ['Naptár: mások foglalásainál csak „Foglalt”, a sajátjainál minden részlet', 'Foglalásaim, rendezvénybejelentő, visszaigazolás', 'Saját naptárba (Google Naptár) link', 'Profil: saját adatai, push értesítések']],
   'admin' => ['Admin', 'Látja és kezeli az összes foglalást.', ['Naptár: minden foglalás neve és foglalója', 'Összes foglalás: ki és mikor rögzítette, export, kijelző (F11)', 'Beállítások › Felhasználók: meghívás, szerkesztés, letiltás', 'Termek: jóváhagyó és nyomtatvány beállítása']],
-  'hv' => ['Hivatalvezető', $rl('hv'), ['Jóváhagyás: csak a hozzá rendelt termek kérelmei', 'Naptár és összes foglalás: minden részlet', 'Kijelző (F11)', 'Push értesítés új kérelemről']],
-  'sajto' => ['Sajtóosztály', $rl('sajto'), ['Jóváhagyás: csak a hozzá rendelt termek kérelmei', 'Naptár és összes foglalás: minden részlet', 'Kijelző (F11)', 'Push értesítés új kérelemről']],
+  'hv' => ['Hivatalvezető', $rl('hv'), ['Jóváhagyás: csak a hozzá rendelt termek kérelmei', 'Naptár és összes foglalás: minden részlet', 'Kijelző (F11) és a hírszalag szerkesztése (Beállítások › Kijelző)', 'Push értesítés új kérelemről']],
+  'sajto' => ['Sajtóosztály', $rl('sajto'), ['Jóváhagyás: csak a hozzá rendelt termek kérelmei', 'Naptár és összes foglalás: minden részlet', 'Kijelző (F11) és a hírszalag szerkesztése (Beállítások › Kijelző)', 'Push értesítés új kérelemről']],
 ];
 ?>
 <div class="pagehead"><div><h1>Nézet szerepkörönként</h1><p class="muted">Nézd meg az oldalt úgy, ahogy egy adott szerepkörű felhasználó látja. Előnézetben semmi nem menthető, és egy kattintással visszaléphetsz.</p></div></div>

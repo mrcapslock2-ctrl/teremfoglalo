@@ -11,7 +11,8 @@ if ($me) {
         $nav[] = ['approvals', 'Jóváhagyás', $cnt];
     }
     if (is_staff($me)) $nav[] = ['admin', 'Összes foglalás'];
-    if (is_admin($me)) { $nav[] = ['rooms', 'Termek']; $nav[] = ['settings', 'Beállítások']; }
+    if (is_admin($me)) $nav[] = ['rooms', 'Termek'];
+    if (is_staff($me)) $nav[] = ['settings', 'Beállítások'];
 }
 $isActive = fn($r) => $active === $r || ($r === '' && $active === 'calendar') || ($r === 'settings' && in_array($active, ['users', 'updates', 'preview', 'display_settings'], true));
 ?><!doctype html>

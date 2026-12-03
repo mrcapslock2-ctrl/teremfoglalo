@@ -362,7 +362,7 @@ case 'push_test':
 
 // ---------- Kijelző beállítások (hírszalag) ----------
 case 'display_settings':
-    $me = require_role('is_admin');
+    $me = require_role('is_staff');
     if ($method === 'POST') {
         set_setting('ticker_text', mb_substr(post('ticker_text'), 0, 1000));
         set_setting('ticker_on', post('ticker_on') === '1' ? '1' : '0');
@@ -389,6 +389,7 @@ case 'preview_end':
 // ---------- Főadmin: settings ----------
 case 'settings':
     if (is_admin(current_user()) && !is_superadmin(current_user())) redirect(url('users'));
+    if (is_staff(current_user()) && !is_admin(current_user())) redirect(url('display_settings'));
     $me = require_role('is_superadmin');
     if ($method === 'POST') {
         $act = post('action');
