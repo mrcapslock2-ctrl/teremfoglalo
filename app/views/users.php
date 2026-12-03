@@ -9,12 +9,12 @@ $showForm = $edit || get('new') || $errors;
 <div class="split">
   <section class="card nopad grow tablewrap">
     <table class="tbl">
-      <thead><tr><th>Kapcsolattartó</th><th>Szervező</th><th>Szerepkör</th><th>Állapot</th><th>Létrehozta</th><th></th></tr></thead>
+      <thead><tr><th>Név</th><th>Szervező</th><th>Szerepkör</th><th>Állapot</th><th>Létrehozta</th><th></th></tr></thead>
       <tbody>
       <?php foreach ($users as $u): ?>
         <tr>
           <td class="nowrap"><strong><?= e($u['contact_name']) ?></strong><div class="muted small"><?= e($u['email']) ?></div></td>
-          <td><?= e($u['organizer']) ?></td>
+          <td><?= $u['organizer'] !== '' ? e($u['organizer']) : '<span class="muted small">még nem adta meg</span>' ?></td>
           <td class="nowrap"><?= e(ROLES[$u['role']] ?? $u['role']) ?></td>
           <td><span class="badge <?= $stBadge[$u['status']][1] ?>"><?= $stBadge[$u['status']][0] ?></span></td>
           <td class="nowrap muted small"><?= e($u['creator'] ?: '—') ?> · <?= e(hu_short($u['created_at'])) ?></td>
@@ -32,14 +32,16 @@ $showForm = $edit || get('new') || $errors;
     <div class="row between"><h2><?= $edit ? 'Felhasználó szerkesztése' : 'Új felhasználó' ?></h2><a class="btn icon sm" href="<?= e(url('users')) ?>" aria-label="Bezárás">×</a></div>
     <form method="post" class="stack">
       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$form['id'] ?>">
-      <div class="upper muted small">A rendezvénybejelentőhöz</div>
-      <label>A rendezvény szervezője *<input name="organizer" required value="<?= e($form['organizer']) ?>" placeholder="pl. képviselő vagy szervezeti egység"></label>
-      <label>Kapcsolattartó neve *<input name="contact_name" required value="<?= e($form['contact_name']) ?>"></label>
-      <div class="grid2">
-        <label>Telefon *<input type="tel" name="phone" required value="<?= e($form['phone']) ?>"></label>
-        <label>E-mail (ide megy a meghívó) *<input type="email" name="email" required value="<?= e($form['email']) ?>"></label>
-      </div>
-      <label>A beléptetést intéző neve<input name="entry_name" value="<?= e($form['entry_name']) ?>" placeholder="Ha üres: a kapcsolattartó"></label>
+      <label>Név *<input name="contact_name" required value="<?= e($form['contact_name']) ?>" placeholder="Vezetéknév Keresztnév"></label>
+      <label>E-mail cím (ide megy a meghívó) *<input type="email" name="email" required value="<?= e($form['email']) ?>"></label>
+      <?php if ($edit): ?>
+        <div class="upper muted small">A rendezvénybejelentőhöz (a felhasználó tölti ki)</div>
+        <label>A rendezvény szervezője<input name="organizer" value="<?= e($form['organizer']) ?>"></label>
+        <label>Telefon<input type="tel" name="phone" value="<?= e($form['phone']) ?>"></label>
+        <label>A beléptetést intéző neve<input name="entry_name" value="<?= e($form['entry_name']) ?>"></label>
+      <?php else: ?>
+        <p class="muted small">A szervezőt, a telefonszámot és a beléptetést intéző nevét a meghívott tölti ki, amikor aktiválja a fiókját.</p>
+      <?php endif; ?>
       <div class="upper muted small">Szerepkör</div>
       <div class="stack-s">
         <?php $desc = ['user' => 'Termet foglal, a saját foglalásait látja', 'admin' => 'Minden foglalást lát, felhasználókat és termeket kezel', 'hv' => 'Jóváhagyja a hozzá rendelt termek kérelmeit', 'sajto' => 'Jóváhagyja a hozzá rendelt termek kérelmeit', 'superadmin' => 'Mindent elér, beállítások és frissítés'];
@@ -61,7 +63,7 @@ $showForm = $edit || get('new') || $errors;
         <?php endif; ?>
       <?php else: ?>
         <button class="btn primary big" name="action" value="create">Létrehozás és meghívó küldése</button>
-        <p class="muted small">A meghívó link 7 napig érvényes. A felhasználó a linken beállítja a jelszavát, és ellenőrizheti az adatait.</p>
+        <p class="muted small">A meghívó link 7 napig érvényes. A felhasználó a linken megadja az adatait és beállítja a jelszavát.</p>
       <?php endif; ?>
     </form>
   </aside>

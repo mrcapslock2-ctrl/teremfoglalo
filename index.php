@@ -246,13 +246,13 @@ case 'users':
         $id = (int)post('id');
         $role = array_key_exists(post('role'), ROLES) ? post('role') : 'user';
         if ($role === 'superadmin' && !is_superadmin($me)) $role = 'admin';
-        $data = [
-            'email' => mb_strtolower(post('email')), 'organizer' => post('organizer'), 'contact_name' => post('contact_name'),
-            'phone' => post('phone'), 'entry_name' => post('entry_name') ?: post('contact_name'), 'role' => $role,
-        ];
+        $data = ['email' => mb_strtolower(post('email')), 'contact_name' => post('contact_name'), 'role' => $role];
+        if ($act === 'save') {
+            $data += ['organizer' => post('organizer'), 'phone' => post('phone'), 'entry_name' => post('entry_name')];
+        }
         if (in_array($act, ['create', 'save'], true)) {
             if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) $errors[] = 'Érvénytelen e-mail cím.';
-            if ($data['contact_name'] === '') $errors[] = 'A kapcsolattartó neve kötelező.';
+            if ($data['contact_name'] === '') $errors[] = 'A név megadása kötelező.';
             $dupe = qv('SELECT id FROM users WHERE email = ? AND id <> ?', [$data['email'], $id]);
             if ($dupe) $errors[] = 'Ezzel az e-mail címmel már van felhasználó.';
         }

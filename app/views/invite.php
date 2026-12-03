@@ -2,7 +2,7 @@
   <form method="post" class="stack">
     <?= csrf_field() ?>
     <h1><?= $isReset ? 'Új jelszó beállítása' : 'Meghívó elfogadása' ?></h1>
-    <p class="muted"><?= $isReset ? 'Ellenőrizd az adataidat, és adj meg új jelszót.' : 'Az adminisztrátor létrehozta a fiókodat. Ellenőrizd az adataidat, ezekkel töltjük ki a rendezvénybejelentőt, majd állítsd be a jelszavad.' ?></p>
+    <p class="muted"><?= $isReset ? 'Ellenőrizd az adataidat, és adj meg új jelszót.' : 'Az adminisztrátor létrehozta a fiókodat. Add meg az adataidat – ezekkel töltjük ki a rendezvénybejelentőt –, majd állítsd be a jelszavad.' ?></p>
     <?php foreach ($errors as $er): ?><div class="alert bad"><?= e($er) ?></div><?php endforeach; ?>
     <section class="card stack">
       <h2>A rendezvénybejelentőhöz</h2>
@@ -12,7 +12,7 @@
         <label>Telefonszám *<input type="tel" name="phone" required value="<?= e($u['phone']) ?>"></label>
       </div>
       <label>E-mail cím<input value="<?= e($u['email']) ?>" readonly class="ro"></label>
-      <label>A beléptetést intéző neve *<input name="entry_name" required value="<?= e($u['entry_name']) ?>"></label>
+      <label>A beléptetést intéző neve *<input name="entry_name" required value="<?= e($u['entry_name'] ?: $u['contact_name']) ?>"></label>
     </section>
     <section class="card stack">
       <h2>Jelszó beállítása</h2>
