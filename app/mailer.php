@@ -57,6 +57,7 @@ function send_mail($to, string $subject, string $html, array $attachments = []):
         $m->isHTML(true);
         $m->Body = mail_wrap($subject, $html);
         mail_style(null);
+        if (is_file(ROOT . '/assets/mail-logo.png')) $m->addEmbeddedImage(ROOT . '/assets/mail-logo.png', 'tf-logo', 'teremfoglalo.png', 'base64', 'image/png');
         $m->AltBody = trim(html_entity_decode(strip_tags(str_replace(['<br>', '</p>', '</div>'], "\n", $html)), ENT_QUOTES, 'UTF-8'));
         foreach ($attachments as $path => $name) {
             if (is_file($path)) $m->addAttachment($path, $name);
@@ -112,7 +113,7 @@ function mail_wrap(string $title, string $body): string
         // fejléc
         . '<tr><td style="background:#0F2342;border-radius:16px 16px 0 0;padding:20px 24px">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-        . '<td style="' . $font . ';color:#ffffff;font-size:18px;font-weight:700;white-space:nowrap"><span style="display:inline-block;width:32px;height:32px;line-height:32px;text-align:center;background:#F28C28;color:#0F2342;border-radius:9px;font-size:14px;font-weight:800;margin-right:10px;vertical-align:middle">TF</span><span style="vertical-align:middle">Teremfoglaló</span></td>'
+        . '<td style="' . $font . ';color:#ffffff;font-size:18px;font-weight:700;white-space:nowrap"><img src="' . e($GLOBALS['__mail_logo_src'] ?? 'cid:tf-logo') . '" width="34" height="34" alt="" style="display:inline-block;width:34px;height:34px;border:0;border-radius:9px;margin-right:10px;vertical-align:middle"><span style="vertical-align:middle">Teremfoglaló</span></td>'
         . $pill . '</tr></table></td></tr>'
         . '<tr><td style="background:' . $acc . ';height:4px;line-height:4px;font-size:0">&nbsp;</td></tr>'
         // tartalom

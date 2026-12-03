@@ -36,7 +36,7 @@
       <h3>Előnézet <span class="muted small">(mintaadatokkal, a mentett szövegből)</span></h3>
       <div class="mailprev">
         <div class="mailprev-subj"><span class="muted small">Tárgy:</span> <?= e($pSubject) ?></div>
-        <iframe class="mailprev-frame" title="Levél előnézete" sandbox="allow-popups" srcdoc="<?= e(mail_wrap($pSubject, $pHtml)) ?>" onload="this.style.height=(this.contentWindow.document.body.scrollHeight+4)+'px'"></iframe>
+        <iframe class="mailprev-frame" title="Levél előnézete" sandbox="allow-popups" srcdoc="<?php $GLOBALS['__mail_logo_src'] = base_url() . '/assets/mail-logo.png'; echo e(mail_wrap($pSubject, $pHtml)); unset($GLOBALS['__mail_logo_src']); ?>" onload="this.style.height=(this.contentWindow.document.body.scrollHeight+4)+'px'"></iframe>
       </div>
     </div>
   </div>
