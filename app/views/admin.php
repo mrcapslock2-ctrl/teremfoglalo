@@ -1,6 +1,9 @@
 <?php $f = fn($k) => e(get($k)); ?>
 <div class="pagehead"><div><h1>Összes foglalás</h1><p class="muted">Minden foglalásnál látszik, ki rögzítette és mikor.</p></div>
-  <a class="btn" href="<?= e(url('admin', array_filter(['room' => get('room'), 'status' => get('status'), 'q' => get('q'), 'export' => 'csv']))) ?>">Exportálás (CSV / Excel)</a></div>
+  <div class="row wr">
+    <a class="btn primary" href="<?= e(url('display')) ?>" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg> Kijelző (F11)</a>
+    <a class="btn" href="<?= e(url('admin', array_filter(['room' => get('room'), 'status' => get('status'), 'q' => get('q'), 'export' => 'csv']))) ?>">Exportálás (CSV / Excel)</a>
+  </div></div>
 <form class="filters" method="get" action="index.php">
   <input type="hidden" name="r" value="admin">
   <select name="room" aria-label="Terem"><option value="">Összes terem</option><?php foreach ($rooms as $rm): ?><option value="<?= (int)$rm['id'] ?>" <?= get('room') === (string)$rm['id'] ? 'selected' : '' ?>><?= e($rm['name']) ?></option><?php endforeach; ?></select>

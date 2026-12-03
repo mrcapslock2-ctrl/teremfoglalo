@@ -422,6 +422,54 @@ case 'updates':
     view('updates', ['me' => $me, 'history' => $history, 'backups' => update_backups_list(), 'maxUpload' => ini_get('upload_max_filesize')], 'Frissítés');
     break;
 
+// ---------- Kijelző (F11 signage) ----------
+case 'display':
+    require_role('is_staff');
+    $now = time();
+    $today = date('Y-m-d', $now);
+    $hm = date('H:i', $now);
+    $sel = "SELECT b.*, r.name AS room_name, r.color AS room_color FROM bookings b JOIN rooms r ON r.id = b.room_id WHERE b.status = 'approved' AND r.active = 1";
+    $upcoming = q("$sel AND (b.bdate > ? OR (b.bdate = ? AND b.start_time > ?)) AND b.bdate <= ? ORDER BY b.bdate, b.start_time", [$today, $today, $hm, date('Y-m-d', strtotime('+14 days', $now))])->fetchAll();
+    $next = $upcoming[0] ?? null;
+    $todayList = q("$sel AND b.bdate = ? AND b.end_time > ? ORDER BY b.start_time", [$today, $hm])->fetchAll();
+    $later = []; $laterLabel = '';
+    foreach ($upcoming as $u) {
+        if ($u['bdate'] === $today) continue;
+        $d = $u['bdate'];
+        $later = array_values(array_filter($upcoming, fn($x) => $x['bdate'] === $d));
+        $laterLabel = ($d === date('Y-m-d', strtotime('+1 day', $now)) ? 'Holnap – ' : hu_short($d) . ' – ') . HU_DAYS[(int)date('w', strtotime($d))];
+        break;
+    }
+    $todayList = array_slice($todayList, 0, 7);
+    $later = array_slice($later, 0, max(0, 6 - count($todayList)));
+    if (!$later) $laterLabel = '';
+    $roomsState = [];
+    foreach (rooms() as $rm) {
+        $rid = (int)$rm['id'];
+        $cur = null; $nextToday = null; $nextLater = null;
+        foreach ($todayList as $b) {
+            if ((int)$b['room_id'] !== $rid) continue;
+            if ($b['start_time'] <= $hm && $b['end_time'] > $hm) $cur = $b;
+            elseif ($b['start_time'] > $hm && !$nextToday) $nextToday = $b;
+        }
+        foreach ($upcoming as $b) if ((int)$b['room_id'] === $rid && $b['bdate'] !== $today) { $nextLater = $b; break; }
+        $laterTxt = $nextLater ? (($nextLater['bdate'] === date('Y-m-d', strtotime('+1 day', $now)) ? 'Holnap ' : hu_short($nextLater['bdate']) . ' ') . $nextLater['start_time'] . ' – ' . $nextLater['title']) : 'A következő napokban szabad';
+        if ($cur) {
+            $l1 = 'Most: ' . $cur['title'] . ' (' . $cur['end_time'] . '-ig)';
+            $l2 = $nextToday ? 'Utána ' . $nextToday['start_time'] . ' – ' . $nextToday['title'] : 'Utána ma szabad';
+        } elseif ($nextToday) {
+            $l1 = 'Következő: ' . $nextToday['start_time'] . ' – ' . $nextToday['title'];
+            $l2 = 'Addig szabad';
+        } else {
+            $l1 = 'Ma nincs több esemény';
+            $l2 = $laterTxt;
+        }
+        $roomsState[] = ['name' => $rm['name'], 'color' => $rm['color'], 'free' => !$cur, 'line1' => $l1, 'line2' => $l2];
+    }
+    $today = $todayList;
+    require APP_DIR . '/views/display.php';
+    exit;
+
 default:
     http_response_code(404);
     view('message', ['msg' => 'Az oldal nem található.'], 'Nem található');
