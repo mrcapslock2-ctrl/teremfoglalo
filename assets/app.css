@@ -324,3 +324,31 @@ html.modal-open{overflow:hidden}
 .fbask form{margin:0}
 .fbkpis{gap:24px}.kpi-s{display:flex;flex-direction:column;gap:2px}.kpi-s strong{font-size:24px;color:#0F2342}.kpi-s strong.bad{color:#A12828}
 .fbrow{border-top:1px solid #EEF0F4;padding-top:8px;display:flex;flex-direction:column;gap:4px}
+
+/* Balra húzás – archiválás */
+.swipe{position:relative;border-radius:14px;overflow:hidden;transition:height .3s ease,margin .3s ease,opacity .3s}
+.swipe.gone{opacity:0}
+.swipe-bg{position:absolute;inset:0;background:#0F2342;color:#fff;border-radius:14px;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-right:24px;font-weight:700;font-size:14px;transition:background .15s}
+.swipe.ready .swipe-bg{background:#F28C28;color:#0F2342}
+.swipe-card{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;will-change:transform}
+.swipe .trackcard{margin:0}
+.arch-form{position:absolute;top:10px;right:10px;margin:0;z-index:2}
+.arch-btn{width:34px;height:34px;border-radius:9px;border:1px solid #E3E5EA;background:#fff;color:#5A6070;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.75;transition:opacity .15s,background .15s}
+.arch-btn:hover,.arch-btn:focus-visible{opacity:1;background:#FFF1E3;color:#0F2342;border-color:#F28C28}
+.swiping .arch-btn{visibility:hidden}
+.trackcard.past{position:relative;padding-right:56px;background:#fff}
+.trackcard.past .trackcard-room{color:#0F2342;text-decoration:none}
+.trackcard.past .trackcard-room:hover{text-decoration:underline}
+.past-right{display:flex;flex-direction:column;gap:12px;min-width:0}
+.fbquick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:#FFF8F0;border-radius:10px;padding:8px 10px}
+.fbquick form{margin:0}.fbquick-q{font-weight:700;color:#0F2342;margin-right:4px}
+.fbdone{text-align:center}
+.pastlist .trackcard{border-left-color:#8A90A0}
+.pastlist .trackcard.is-bad{border-left-color:#C23A3A}
+.swipe-hint{display:none}
+@media (hover:none){.swipe-hint{display:inline}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,140%);background:#0F2342;color:#fff;border-radius:12px;padding:12px 14px 12px 18px;display:flex;align-items:center;gap:16px;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:300;transition:transform .25s ease;max-width:calc(100% - 24px);font-size:14px}
+.toast.on{transform:translate(-50%,0)}
+.toast button{background:none;border:0;color:#F28C28;font-weight:700;cursor:pointer;font-size:14px;padding:6px}
+@media (max-width:760px){.trackcard.past{padding-right:14px}.trackcard.past .trackcard-info{padding-right:40px}}
+@media (prefers-reduced-motion:reduce){.swipe,.toast,.swipe-card{transition:none!important}}

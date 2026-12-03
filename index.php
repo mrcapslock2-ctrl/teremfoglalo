@@ -123,8 +123,8 @@ case 'calendar':
     $friday = date('Y-m-d', strtotime($monday . ' +4 days'));
     $events = $roomId ? week_bookings($roomId, $monday, $friday) : [];
     $openBookings = open_bookings_for($me);
-    $fbPending = feedback_pending_for($me);
-    view('calendar', compact('me', 'rooms', 'roomId', 'monday', 'friday', 'events', 'openBookings', 'fbPending'), 'Naptár');
+    $pastBookings = past_bookings_for($me);
+    view('calendar', compact('me', 'rooms', 'roomId', 'monday', 'friday', 'events', 'openBookings', 'pastBookings'), 'Naptár');
     break;
 
 // ---------- New booking (rendezvénybejelentő) ----------
@@ -458,6 +458,21 @@ case 'display_settings':
     }
     view('display_settings', ['me' => $me], 'Kijelző');
     break;
+
+// ---------- Archiválás a főoldalról ----------
+case 'archive':
+    $me = require_login();
+    if ($method !== 'POST') redirect(url('calendar'));
+    $b = booking((int)post('id'));
+    $ok = $b && (int)$b['user_id'] === (int)$me['id'] && !in_preview();
+    if ($ok) {
+        $undo = post('undo') === '1';
+        update('bookings', ['archived' => $undo ? 0 : 1], 'id = ?', [$b['id']]);
+        booking_log((int)$b['id'], $undo ? 'unarchived' : 'archived', $undo ? 'Visszahozva a főoldalra' : 'Archiválva a főoldalról', (int)$me['id']);
+    }
+    if (post('ajax') === '1') json_out(['ok' => $ok]);
+    if ($ok) flash(post('undo') === '1' ? 'Visszahoztuk a főoldalra.' : 'Archiválva. A Foglalásaim oldalon továbbra is megtalálod.');
+    redirect(url('calendar'));
 
 // ---------- Napi feladatlista ----------
 case 'daily':

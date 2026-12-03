@@ -303,7 +303,7 @@ function booking_tracker(array $b): string
 function open_bookings_for(array $user, int $limit = 6): array
 {
     $rows = q("SELECT b.*, r.name AS room_name, r.color AS room_color, r.approver_role FROM bookings b JOIN rooms r ON r.id = b.room_id
-               WHERE b.user_id = ? AND b.status IN ('pending', 'approved', 'rejected') AND b.bdate >= ? ORDER BY b.bdate, b.start_time", [$user['id'], date('Y-m-d')])->fetchAll();
+               WHERE b.user_id = ? AND b.status IN ('pending', 'approved', 'rejected') AND b.archived = 0 AND b.bdate >= ? ORDER BY b.bdate, b.start_time", [$user['id'], date('Y-m-d')])->fetchAll();
     $out = []; $seen = [];
     foreach ($rows as $r) {
         if (!booking_open($r)) continue;
@@ -315,4 +315,19 @@ function open_bookings_for(array $user, int $limit = 6): array
         $out[] = $r;
     }
     return array_slice($out, 0, $limit);
+}
+
+/** Elmúlt (lezajlott, elutasított, lemondott) saját események a főoldalra – az utolsó 30 napból, archiváltak nélkül. */
+function past_bookings_for(array $user, int $limit = 8): array
+{
+    $rows = q("SELECT b.*, r.name AS room_name, r.color AS room_color, r.approver_role FROM bookings b JOIN rooms r ON r.id = b.room_id
+               WHERE b.user_id = ? AND b.archived = 0 AND b.status IN ('approved', 'rejected', 'cancelled') AND b.bdate BETWEEN ? AND ?
+               ORDER BY b.bdate DESC, b.start_time DESC", [$user['id'], date('Y-m-d', strtotime('-30 days')), date('Y-m-d')])->fetchAll();
+    $out = [];
+    foreach ($rows as $r) {
+        if (booking_open($r)) continue; // még nem zárult le: a fenti listában van
+        $out[] = $r;
+        if (count($out) >= $limit) break;
+    }
+    return $out;
 }

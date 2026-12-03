@@ -170,3 +170,96 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.body.contains(m)) close(); });
   var f = m.querySelector('[data-close]'); if (f) setTimeout(function () { f.focus(); }, 50);
 })();
+
+/* ---- Főoldal: balra húzással archiválás ---- */
+(function () {
+  var items = document.querySelectorAll('.swipe');
+  if (!items.length) return;
+  var csrf = document.body.getAttribute('data-csrf');
+  var toast = null, toastTimer = null;
+
+  function send(id, undo) {
+    var fd = new FormData();
+    fd.append('_csrf', csrf); fd.append('id', id); fd.append('ajax', '1'); if (undo) fd.append('undo', '1');
+    return fetch('index.php?r=archive', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); });
+  }
+  function showToast(text, onUndo) {
+    if (!toast) { toast = document.createElement('div'); toast.className = 'toast'; toast.setAttribute('role', 'status'); document.body.appendChild(toast); }
+    toast.innerHTML = '<span></span><button type="button">Visszavonás</button>';
+    toast.firstChild.textContent = text;
+    toast.lastChild.onclick = function () { toast.classList.remove('on'); onUndo(); };
+    toast.classList.add('on');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { toast.classList.remove('on'); }, 6000);
+  }
+  function archive(el) {
+    var id = el.getAttribute('data-id'), h = el.offsetHeight;
+    el.style.height = h + 'px';
+    el.classList.add('gone');
+    requestAnimationFrame(function () { el.style.height = '0px'; el.style.marginTop = '-10px'; });
+    send(id, false).then(function (j) {
+      if (!j.ok) throw 0;
+      showToast('Archiválva – a Foglalásaim oldalon megtalálod.', function () {
+        send(id, true).then(function () {
+          el.classList.remove('gone'); el.style.height = h + 'px'; el.style.marginTop = '';
+          var c = el.querySelector('.swipe-card'); if (c) { c.style.transition = ''; c.style.transform = ''; }
+          setTimeout(function () { el.style.height = ''; }, 300);
+          checkEmpty(el);
+        });
+      });
+      checkEmpty(el);
+    }).catch(function () { el.classList.remove('gone'); el.style.height = ''; el.style.marginTop = ''; var c = el.querySelector('.swipe-card'); if (c) c.style.transform = ''; });
+  }
+  function checkEmpty(el) {
+    var sec = el.closest('.tracklist'); if (!sec) return;
+    setTimeout(function () {
+      var left = sec.querySelectorAll('.swipe:not(.gone), .trackcard:not(.swipe-card)').length;
+      sec.hidden = left === 0;
+    }, 320);
+  }
+
+  items.forEach(function (el) {
+    var card = el.querySelector('.swipe-card'); if (!card) return;
+    var sx = 0, sy = 0, dx = 0, active = false, locked = null, moved = false, pid = null;
+    card.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || e.target.closest('button, input, textarea, select')) return;
+      active = true; locked = null; moved = false; dx = 0; sx = e.clientX; sy = e.clientY; pid = e.pointerId;
+      card.style.transition = 'none';
+    });
+    card.addEventListener('pointermove', function (e) {
+      if (!active || e.pointerId !== pid) return;
+      var mx = e.clientX - sx, my = e.clientY - sy;
+      if (locked === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) {
+        locked = Math.abs(mx) > Math.abs(my) && mx < 0 ? 'x' : 'y';
+        if (locked === 'x') { try { card.setPointerCapture(pid); } catch (err) {} el.classList.add('swiping'); }
+      }
+      if (locked !== 'x') return;
+      e.preventDefault();
+      moved = true;
+      dx = Math.min(0, mx);
+      card.style.transform = 'translateX(' + dx + 'px)';
+      el.classList.toggle('ready', -dx > Math.min(el.offsetWidth * 0.33, 160));
+    });
+    function end() {
+      if (!active) return;
+      active = false; el.classList.remove('swiping');
+      card.style.transition = 'transform .25s ease';
+      if (locked === 'x' && -dx > Math.min(el.offsetWidth * 0.33, 160)) {
+        card.style.transform = 'translateX(-110%)';
+        setTimeout(function () { archive(el); }, 180);
+      } else {
+        card.style.transform = '';
+      }
+      el.classList.remove('ready');
+    }
+    card.addEventListener('pointerup', end);
+    card.addEventListener('pointercancel', end);
+    // Húzás után ne nyíljon meg a link
+    card.addEventListener('click', function (e) { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+    var f = el.querySelector('.arch-form');
+    if (f) f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      card.style.transition = 'transform .25s ease'; card.style.transform = 'translateX(-110%)';
+      setTimeout(function () { archive(el); }, 200);
+    });
+  });
+})();

@@ -28,6 +28,8 @@ $H0 = 8; $H1 = 20; $PX = 44;
 $prev = date('Y-m-d', strtotime("$monday -7 days"));
 $next = date('Y-m-d', strtotime("$monday +7 days"));
 $minDate = add_workdays(date('Y-m-d'), (int)setting('min_workdays', '5'));
+$archIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>';
+$archBtn = fn($b) => '<form method="post" action="' . e(url('archive')) . '" class="arch-form">' . csrf_field() . '<input type="hidden" name="id" value="' . (int)$b['id'] . '"><button class="arch-btn" title="Archiválás" aria-label="Archiválás: ' . e($b['title']) . '">' . $archIcon . '</button></form>';
 $toMin = fn($t) => (int)substr($t, 0, 2) * 60 + (int)substr($t, 3, 2);
 ?>
 <div class="pagehead">
@@ -43,26 +45,12 @@ $toMin = fn($t) => (int)substr($t, 0, 2) * 60 + (int)substr($t, 3, 2);
     <a class="btn" href="<?= e(url('calendar_feeds')) ?>"><?= google_logo() ?> Saját naptárba</a>
   </div>
 </div>
-<?php if (!empty($fbPending)): ?>
-<section class="tracklist" aria-label="Visszajelzésre vár">
-  <?php foreach ($fbPending as $fbb): ?>
-  <div class="fbask">
-    <div class="fbask-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F2342" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3.5-7.1"/><path d="M8 13s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg></div>
-    <div class="fbask-t"><strong>Hogy sikerült?</strong> <span class="muted"><?= e($fbb['title']) ?> · <?= e($fbb['room_name']) ?> · <?= e(hu_short($fbb['bdate'])) ?></span></div>
-    <div class="row wr fbask-b">
-      <form method="post" action="<?= e(url('feedback')) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$fbb['id'] ?>"><input type="hidden" name="held" value="1"><input type="hidden" name="back" value="home"><button class="btn primary sm">Minden rendben volt</button></form>
-      <a class="btn sm" href="<?= e(url('feedback', ['id' => $fbb['id']])) ?>">Volt gond</a>
-      <a class="btn sm" href="<?= e(url('feedback', ['id' => $fbb['id'], 'held' => 0])) ?>">Elmaradt</a>
-    </div>
-  </div>
-  <?php endforeach; ?>
-</section>
-<?php endif; ?>
 <?php if (!empty($openBookings)): ?>
 <section class="tracklist" aria-label="Folyamatban lévő foglalásaid">
   <div class="tracklist-h"><h2>Foglalásaid állapota</h2><a class="small" href="<?= e(url('my')) ?>">Összes foglalásom</a></div>
   <?php foreach ($openBookings as $ob): ?>
-  <a class="trackcard<?= $ob['status'] === 'rejected' ? ' is-bad' : '' ?>" href="<?= e(url('booking', ['id' => $ob['id']])) ?>">
+  <?php if ($ob['status'] === 'rejected'): ?><div class="swipe" data-id="<?= (int)$ob['id'] ?>"><div class="swipe-bg" aria-hidden="true"><?= $archIcon ?> Archiválás</div><?php endif; ?>
+  <a class="trackcard<?= $ob['status'] === 'rejected' ? ' is-bad swipe-card' : '' ?>" href="<?= e(url('booking', ['id' => $ob['id']])) ?>">
     <div class="trackcard-info">
       <div class="trackcard-room"><span class="dot" style="background:<?= e($ob['room_color']) ?>"></span><?= e($ob['room_name']) ?></div>
       <div class="trackcard-when"><?= e(hu_date($ob['bdate'])) ?> · <?= e($ob['start_time'] . '–' . $ob['end_time']) ?></div>
@@ -70,6 +58,36 @@ $toMin = fn($t) => (int)substr($t, 0, 2) * 60 + (int)substr($t, 3, 2);
     </div>
     <?= booking_tracker($ob) ?>
   </a>
+  <?php if ($ob['status'] === 'rejected'): ?><?= $archBtn($ob) ?></div><?php endif; ?>
+  <?php endforeach; ?>
+</section>
+<?php endif; ?>
+<?php if (!empty($pastBookings)): ?>
+<section class="tracklist pastlist" aria-label="Elmúlt események">
+  <div class="tracklist-h"><h2>Elmúlt események</h2><span class="small muted swipe-hint">Húzd balra az archiváláshoz</span></div>
+  <?php foreach ($pastBookings as $pb): $needFb = $pb['status'] === 'approved' && !$pb['fb_at'] && $pb['bdate'] >= date('Y-m-d', strtotime('-7 days')); ?>
+  <div class="swipe" data-id="<?= (int)$pb['id'] ?>">
+    <div class="swipe-bg" aria-hidden="true"><?= $archIcon ?> Archiválás</div>
+    <div class="trackcard past swipe-card<?= $pb['status'] !== 'approved' ? ' is-bad' : '' ?>">
+      <div class="trackcard-info">
+        <a class="trackcard-room" href="<?= e(url('booking', ['id' => $pb['id']])) ?>"><span class="dot" style="background:<?= e($pb['room_color']) ?>"></span><?= e($pb['room_name']) ?></a>
+        <div class="trackcard-when"><?= e(hu_date($pb['bdate'])) ?> · <?= e($pb['start_time'] . '–' . $pb['end_time']) ?></div>
+        <div class="trackcard-title muted"><?= e($pb['title']) ?></div>
+      </div>
+      <div class="past-right">
+        <?= booking_tracker($pb) ?>
+        <?php if ($needFb): ?>
+        <div class="fbquick">
+          <span class="fbquick-q">Hogy sikerült?</span>
+          <form method="post" action="<?= e(url('feedback')) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$pb['id'] ?>"><input type="hidden" name="held" value="1"><input type="hidden" name="back" value="home"><button class="btn primary sm">Minden rendben volt</button></form>
+          <a class="btn sm" href="<?= e(url('feedback', ['id' => $pb['id']])) ?>">Volt gond</a>
+          <a class="btn sm" href="<?= e(url('feedback', ['id' => $pb['id'], 'held' => 0])) ?>">Elmaradt</a>
+        </div>
+        <?php elseif ($pb['fb_at']): ?><div class="fbdone small"><?= feedback_summary_html($pb) ?></div><?php endif; ?>
+      </div>
+      <?= $archBtn($pb) ?>
+    </div>
+  </div>
   <?php endforeach; ?>
 </section>
 <?php endif; ?>
