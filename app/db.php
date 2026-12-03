@@ -159,7 +159,7 @@ function seed_apps(): void
     $apps = [
         ['termek', 'Teremfoglaló', 'Termek', 'Tárgyalók foglalása, rendezvénybejelentő és jóváhagyás', 'https://teremfoglalo.mpszotar.hu', 'cal', '#F28C28', 'frame'],
         ['kozlemenyek', 'Közleménytár', 'Közlemények', 'Sajtóközlemények keresése, archívum és megosztás', 'https://kozlemenytar.mpszotar.hu', 'meg', '#14A37F', 'frame'],
-        ['hirek', 'Azbeszthírek', 'Hírek', 'Hírfigyelés és összefoglalók az azbeszt témában', 'https://azbeszthirek.mpszotar.hu', 'news', '#3B6CF0', 'frame'],
+        ['hirek', 'Azbeszthírek', 'Hírek', 'Hírfigyelés és összefoglalók az azbeszt témában', 'https://azbeszt.mpszotar.hu', 'news', '#3B6CF0', 'frame'],
         ['kereso', 'Magyar Péter kereső', 'Kereső', 'Keresés Magyar Péter nyilatkozataiban és megszólalásaiban', 'http://keress.mpszotar.hu:8080', 'srch', '#8B5CF6', 'tab'],
     ];
     $roleDefault = [
