@@ -423,7 +423,17 @@ case 'updates':
     $me = require_role('is_superadmin');
     if ($method === 'POST') {
         try {
-            if (post('action') === 'rollback') {
+            if (post('action') === 'clear_history') {
+                q('DELETE FROM updates');
+                flash('Az előzmények listája törölve.');
+            } elseif (post('action') === 'delete_backup') {
+                update_delete_backup(post('backup'));
+                flash('Mentés törölve.');
+            } elseif (post('action') === 'delete_old_backups') {
+                $n = 0;
+                foreach (array_slice(update_backups_list(), 1) as $bk) { update_delete_backup($bk['name']); $n++; }
+                flash("$n régi mentés törölve, a legutóbbi megmaradt.");
+            } elseif (post('action') === 'rollback') {
                 flash(update_rollback(post('backup'), $me));
             } else {
                 $f = $_FILES['package'] ?? null;

@@ -160,3 +160,11 @@ function update_backups_list(): array
     usort($out, fn($a, $b) => $b['time'] <=> $a['time']);
     return $out;
 }
+
+function update_delete_backup(string $name): void
+{
+    $name = basename($name);
+    if (!preg_match('/^backup-[0-9A-Za-z.\-]+\.zip$/', $name)) throw new RuntimeException('Érvénytelen mentésnév.');
+    $f = backups_dir() . '/' . $name;
+    if (is_file($f) && !@unlink($f)) throw new RuntimeException('A mentés nem törölhető (fájljogosultság).');
+}
