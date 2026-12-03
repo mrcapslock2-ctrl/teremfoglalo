@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 function db(): PDO
 {
@@ -171,7 +171,10 @@ function migrate(): void
     foreach ($tables as $t) db()->exec($t);
 
     $current = (int)(qv("SELECT v FROM settings WHERE k = 'schema_version'") ?? 0);
-    // Future migrations: if ($current < 2) { ...; } — keep each step idempotent.
+    if ($current < 2) {
+        try { db()->exec('ALTER TABLE users ADD COLUMN ics_token VARCHAR(64) NULL'); } catch (Throwable $e) { /* already there */ }
+    }
+    // Further migrations: if ($current < 3) { ... } – keep each step idempotent.
     if ($current < SCHEMA_VERSION) {
         set_setting('schema_version', (string)SCHEMA_VERSION);
     }

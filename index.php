@@ -422,6 +422,24 @@ case 'updates':
     view('updates', ['me' => $me, 'history' => $history, 'backups' => update_backups_list(), 'maxUpload' => ini_get('upload_max_filesize')], 'Frissítés');
     break;
 
+// ---------- Naptár-előfizetés (ICS) – no login, secret token ----------
+case 'ics':
+    $t = get('t');
+    $u = (strlen($t) === 40) ? q1("SELECT * FROM users WHERE ics_token = ? AND status = 'active'", [$t]) : null;
+    if (!$u) { http_response_code(404); exit('Ismeretlen naptárlink.'); }
+    ics_output($u, get('room') ? (int)get('room') : null);
+
+case 'calendar_feeds':
+    $me = require_login();
+    if ($method === 'POST' && post('action') === 'reset_ics') {
+        update('users', ['ics_token' => bin2hex(random_bytes(20))], 'id = ?', [$me['id']]);
+        flash('Új naptárlinkek készültek. A régieket töröld a Google Naptárból, és add hozzá az újakat.');
+        redirect(url('calendar_feeds'));
+    }
+    $token = ics_token($me);
+    view('feeds', ['me' => $me, 'token' => $token, 'rooms' => rooms()], 'Saját naptárba');
+    break;
+
 // ---------- Kijelző (F11 signage) ----------
 case 'display':
     require_role('is_staff');

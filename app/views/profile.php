@@ -14,6 +14,11 @@
   </form>
   <aside class="side stack">
     <section class="card stack">
+      <h2>Saját naptár</h2>
+      <p class="small muted">A foglalásokat a Google Naptáradban is láthatod.</p>
+      <a class="btn sm" href="<?= e(url('calendar_feeds')) ?>"><?= google_logo() ?> Hozzáadás Google Naptárhoz</a>
+    </section>
+    <section class="card stack">
       <h2>Push értesítések</h2>
       <p class="small muted" id="push-state">Ezen az eszközön: ellenőrzés…</p>
       <div class="row wr">

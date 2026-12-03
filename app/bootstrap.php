@@ -24,6 +24,7 @@ require APP_DIR . '/webpush.php';
 require APP_DIR . '/notify.php';
 require APP_DIR . '/pdf.php';
 require APP_DIR . '/updater.php';
+require APP_DIR . '/ics.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_name('TFSESS');

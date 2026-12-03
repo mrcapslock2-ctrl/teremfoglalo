@@ -40,6 +40,7 @@ $toMin = fn($t) => (int)substr($t, 0, 2) * 60 + (int)substr($t, 3, 2);
     <span class="pill"><?= e(date('Y.', strtotime($monday)) . ' ' . hu_short($monday) . ' – ' . hu_short($days[4])) ?></span>
     <a class="btn icon" aria-label="Következő hét" href="<?= e(url('', ['room' => $roomId, 'week' => $next])) ?>">›</a>
     <a class="btn" href="<?= e(url('', ['room' => $roomId])) ?>">Ma</a>
+    <a class="btn" href="<?= e(url('calendar_feeds')) ?>"><?= google_logo() ?> Saját naptárba</a>
   </div>
 </div>
 
