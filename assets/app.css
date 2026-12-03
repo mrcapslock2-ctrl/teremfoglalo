@@ -152,3 +152,11 @@ form.inline{display:inline}
   .dl dl{grid-template-columns:1fr}.dl dt{border-bottom:0;padding-bottom:0}
 }
 .mailopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.gbox{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px;border-radius:12px;background:#F3F5F9;border:1px solid var(--line)}
+.gbox.ok{justify-content:flex-start;background:var(--okbg);border-color:#BFE3D0}
+.gicon{width:44px;height:44px;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.gbtn{background:#fff!important;border:1px solid #C9CDD6!important;color:var(--ink)!important;gap:10px}
+.gbtn:hover{border-color:var(--navy2)!important}
+.mt-s{margin-top:10px}
+details summary{cursor:pointer;color:var(--navy2);font-weight:600;min-height:32px}
+details ol{margin:8px 0 0;padding-left:20px;line-height:1.6}

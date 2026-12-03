@@ -362,6 +362,17 @@ case 'settings':
         if ($act === 'test_mail') {
             $ok = send_mail($me['email'], 'Teszt levél – Teremfoglaló', '<p>Ha ezt olvasod, a levélküldés működik.</p>');
             flash($ok ? 'Teszt levél elküldve: ' . $me['email'] : 'A küldés nem sikerült. A részletek a data/app.log fájlban.', $ok ? 'ok' : 'bad');
+        } elseif ($act === 'google_json') {
+            $f = $_FILES['client_json'] ?? null;
+            $j = ($f && $f['error'] === UPLOAD_ERR_OK && $f['size'] < 20000) ? json_decode((string)file_get_contents($f['tmp_name']), true) : null;
+            $c = $j['web'] ?? $j['installed'] ?? null;
+            if (!$c || empty($c['client_id']) || empty($c['client_secret'])) {
+                flash('Ez nem a Google-tól letöltött kliens fájl (client_secret_….json).', 'bad');
+                redirect(url('settings'));
+            }
+            set_setting('google_client_id', (string)$c['client_id']);
+            set_setting('google_client_secret', (string)$c['client_secret']);
+            redirect(google_auth_url());
         } elseif ($act === 'google_connect') {
             if (post('google_client_id') !== '') set_setting('google_client_id', post('google_client_id'));
             if (post('google_client_secret') !== '') set_setting('google_client_secret', post('google_client_secret'));

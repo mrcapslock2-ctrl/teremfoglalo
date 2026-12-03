@@ -9,7 +9,10 @@ function staff_ids_for_room(string $approverRole): array
 function approver_emails(string $approverRole): array
 {
     $cfg = setting('notify_emails_' . $approverRole, '') ?? '';
-    return array_values(array_filter(array_map('trim', preg_split('/[,;\s]+/', $cfg) ?: [])));
+    $list = array_values(array_filter(array_map('trim', preg_split('/[,;\s]+/', $cfg) ?: [])));
+    // No address set: the connected Google mailbox receives everything
+    if (!$list && mail_mode() === 'google' && setting('google_email', '')) $list = [setting('google_email', '')];
+    return $list;
 }
 
 function pdf_attachment(array $b): array

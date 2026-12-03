@@ -51,6 +51,7 @@ function send_mail($to, string $subject, string $html, array $attachments = []):
             $m->isMail();
         }
         $m->setFrom($from, setting('mail_from_name', 'Teremfoglaló') ?: 'Teremfoglaló');
+        $m->addReplyTo($from);
         foreach ($list as $a) $m->addAddress($a);
         $m->Subject = $subject;
         $m->isHTML(true);
