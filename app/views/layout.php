@@ -10,11 +10,11 @@ if ($me) {
         $cnt = (int)qv("SELECT COUNT(*) FROM bookings WHERE status = 'pending' AND room_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")", $ids);
         $nav[] = ['approvals', 'Jóváhagyás', $cnt];
     }
-    if (is_staff($me)) $nav[] = ['admin', 'Összes foglalás'];
+    if (is_staff($me)) { $nav[] = ['admin', 'Összes foglalás']; $nav[] = ['stats', 'Statisztika']; }
     if (is_admin($me)) $nav[] = ['rooms', 'Termek'];
     if (is_staff($me)) $nav[] = ['settings', 'Beállítások'];
 }
-$isActive = fn($r) => $active === $r || ($r === '' && $active === 'calendar') || ($r === 'settings' && in_array($active, ['users', 'updates', 'preview', 'display_settings'], true));
+$isActive = fn($r) => $active === $r || ($r === '' && $active === 'calendar') || ($r === 'settings' && in_array($active, ['users', 'updates', 'preview', 'display_settings', 'data_backup'], true));
 ?><!doctype html>
 <html lang="hu">
 <head>

@@ -21,16 +21,20 @@ function pdf_attachment(array $b): array
     return is_file($p) ? [$p => 'rendezvenybejelento-' . $b['ref'] . '.pdf'] : [];
 }
 
-function notify_new_booking(array $b): void
+function notify_new_booking(array $b, array $seriesDates = [], bool $modified = false): void
 {
     $group = APPROVER_ROLES[$b['approver_role']] ?? 'Jóváhagyó';
     $box = mail_booking_box($b);
+    if (count($seriesDates) > 1) {
+        $box .= '<p><strong>Ismétlődő foglalás, ' . count($seriesDates) . ' alkalom:</strong><br>' . e(implode(', ', array_map('hu_short', $seriesDates))) . '</p>';
+    }
+    $kind = $modified ? 'Módosított rendezvénybejelentő' : (count($seriesDates) > 1 ? 'Új ismétlődő rendezvénybejelentő (' . count($seriesDates) . ' alkalom)' : 'Új rendezvénybejelentő');
 
     // 1) PDF to the approving office's address(es)
     $to = approver_emails($b['approver_role']);
     if ($to) {
-        send_mail($to, 'Új rendezvénybejelentő – ' . $b['room_name'] . ', ' . hu_short($b['bdate']) . ' ' . $b['start_time'],
-            '<p>Új rendezvénybejelentő érkezett jóváhagyásra (' . e($group) . ').</p>' . $box
+        send_mail($to, $kind . ' – ' . $b['room_name'] . ', ' . hu_short($b['bdate']) . ' ' . $b['start_time'],
+            '<p>' . e($kind) . ' érkezett jóváhagyásra (' . e($group) . ').</p>' . $box
             . '<p>Bejelentő: <strong>' . e($b['contact_name']) . '</strong>, ' . e($b['phone']) . ', ' . e($b['email']) . '</p>'
             . '<p>' . mail_button(abs_url('approvals'), 'Megnyitás és jóváhagyás') . '</p>', pdf_attachment($b));
     }
@@ -44,7 +48,7 @@ function notify_new_booking(array $b): void
     // 3) Push to approvers of this room + admins
     $ids = array_diff(staff_ids_for_room($b['approver_role']), [(int)$b['user_id']]);
     push_to_users($ids, [
-        'title' => 'Új rendezvénybejelentő érkezett',
+        'title' => $kind . ' érkezett',
         'body' => $b['title'] . ' · ' . $b['room_name'] . ' · ' . hu_short($b['bdate']) . ' ' . $b['start_time'] . '–' . $b['end_time'] . ' · ' . $b['headcount'] . ' fő · ' . $b['contact_name'],
         'url' => url('approvals'),
         'tag' => 'booking-' . $b['id'],
@@ -90,4 +94,17 @@ function send_invite(array $u): bool
         '<p>Kedves ' . e($u['contact_name']) . '!</p><p>Létrehoztuk a fiókodat a Teremfoglaló rendszerben. Az alábbi gombra kattintva ellenőrizd az adataidat, és állítsd be a jelszavad.</p>'
         . '<p>' . mail_button(abs_url('invite', ['t' => $u['token']]), 'Fiók aktiválása') . '</p>'
         . '<p style="font-size:13px;color:#5A6070">A link 7 napig érvényes.</p>');
+}
+
+function notify_series_decision(string $series): void
+{
+    $rows = series_bookings($series);
+    if (!$rows) return;
+    $b = booking((int)$rows[0]['id']);
+    $ok = array_filter($rows, fn($r) => $r['status'] === 'approved');
+    $dates = implode(', ', array_map(fn($r) => hu_short($r['bdate']), $ok));
+    send_mail($b['email'], 'Ismétlődő rendezvényed engedélyezték – ' . $b['room_name'],
+        '<p>Kedves ' . e($b['contact_name']) . '!</p><p><strong style="color:#155C3B">Az ismétlődő foglalásodat engedélyezték</strong> (' . count($ok) . ' alkalom).</p>'
+        . mail_booking_box($b) . '<p>Alkalmak: ' . e($dates) . '</p><p>' . mail_button(abs_url('booking', ['id' => $b['id']]), 'Foglalás megtekintése') . '</p>');
+    push_to_users([(int)$b['user_id']], ['title' => 'Ismétlődő rendezvényed engedélyezték', 'body' => $b['title'] . ' · ' . $b['room_name'] . ' · ' . count($ok) . ' alkalom', 'url' => url('booking', ['id' => $b['id']])]);
 }

@@ -1,13 +1,19 @@
 <?php
+$edit = $edit ?? null;
 $val = fn($k) => e((string)($in[$k] ?? ''));
 $svc = (array)($in['services'] ?? []);
 $minDate = add_workdays(date('Y-m-d'), (int)setting('min_workdays', '5'));
 ?>
 <div class="pagehead">
   <div>
+    <?php if ($edit): ?>
+    <h1>Foglalás módosítása</h1>
+    <p class="muted">Mentés után a foglalás újra jóváhagyásra kerül, a jóváhagyó értesítést kap. Azonosító: <?= e($edit['ref']) ?></p>
+    <?php else: ?>
     <div class="steps">1. Időpont ✓ · <strong>2. Rendezvénybejelentő</strong> · 3. Visszaigazolás</div>
     <h1>Rendezvénybejelentő</h1>
     <p class="muted">A szervező, a kapcsolattartó és a beléptetést intéző adatait a profilodból töltöttük ki.</p>
+    <?php endif; ?>
   </div>
 </div>
 
@@ -18,6 +24,7 @@ $minDate = add_workdays(date('Y-m-d'), (int)setting('min_workdays', '5'));
 
 <form method="post" class="split" id="bform">
   <?= csrf_field() ?>
+  <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
   <div class="grow stack">
     <section class="card stack">
       <h2>A rendezvény</h2>
@@ -28,6 +35,15 @@ $minDate = add_workdays(date('Y-m-d'), (int)setting('min_workdays', '5'));
         <label>Óráig *<input type="time" name="end_time" required step="900" value="<?= $val('end_time') ?>"></label>
         <label>Tervezett létszám (fő) *<input type="number" name="headcount" min="1" required value="<?= $val('headcount') ?>"></label>
       </div>
+      <?php if (!$edit): ?>
+      <div class="grid2 repeatrow">
+        <label>Ismétlődés<select name="repeat" id="repeat">
+          <?php foreach (['none' => 'Nem ismétlődik', 'weekly' => 'Minden héten', 'biweekly' => 'Kéthetente'] as $k => $l): ?><option value="<?= $k ?>" <?= ($in['repeat'] ?? 'none') === $k ? 'selected' : '' ?>><?= $l ?></option><?php endforeach; ?>
+        </select></label>
+        <label id="untilwrap" <?= ($in['repeat'] ?? 'none') === 'none' ? 'hidden' : '' ?>>Utolsó alkalom legkésőbb<input type="date" name="repeat_until" value="<?= $val('repeat_until') ?>"></label>
+      </div>
+      <p class="muted small" id="repeathint" <?= ($in['repeat'] ?? 'none') === 'none' ? 'hidden' : '' ?>>Minden alkalomra külön bejelentő készül, de egy értesítésben megy ki, és a jóváhagyó egyben engedélyezheti. Ahol a terem már foglalt, az az alkalom kimarad.</p>
+      <?php endif; ?>
     </section>
 
     <section class="card stack">
@@ -64,7 +80,7 @@ $minDate = add_workdays(date('Y-m-d'), (int)setting('min_workdays', '5'));
 
     <div class="row between">
       <label class="inline"><input type="checkbox" required checked> Igénylőként elektronikusan aláírom a bejelentőt</label>
-      <button class="btn primary big">Bejelentő beküldése</button>
+      <button class="btn primary big"><?= $edit ? 'Módosítás mentése' : 'Bejelentő beküldése' ?></button>
     </div>
   </div>
 
@@ -80,3 +96,8 @@ $minDate = add_workdays(date('Y-m-d'), (int)setting('min_workdays', '5'));
     </div>
   </aside>
 </form>
+<script>
+(function () { var r = document.getElementById('repeat'); if (!r) return;
+  r.addEventListener('change', function () { var on = r.value !== 'none'; document.getElementById('untilwrap').hidden = !on; document.getElementById('repeathint').hidden = !on; });
+})();
+</script>

@@ -121,7 +121,7 @@ function create_booking(array $data, array $user): int
     return $id;
 }
 
-function decide_booking(int $id, string $decision, array $by, string $reason = ''): bool
+function decide_booking(int $id, string $decision, array $by, string $reason = '', bool $notify = true): bool
 {
     $b = booking($id);
     if (!$b || $b['status'] !== 'pending') return false;
@@ -137,7 +137,7 @@ function decide_booking(int $id, string $decision, array $by, string $reason = '
     booking_log($id, $status, $status === 'approved' ? 'Engedélyezte' : ('Elutasította' . ($reason !== '' ? ': ' . $reason : '')), (int)$by['id']);
     $b = booking($id);
     try { generate_booking_pdf($b); } catch (Throwable $e) { app_log('PDF hiba: ' . $e->getMessage()); }
-    try { notify_decision($b); } catch (Throwable $e) { app_log('Értesítés hiba: ' . $e->getMessage()); }
+    if ($notify) { try { notify_decision($b); } catch (Throwable $e) { app_log('Értesítés hiba: ' . $e->getMessage()); } }
     return true;
 }
 
@@ -179,4 +179,54 @@ function room_status_now(int $roomId): array
     if ($cur) return [false, 'Szabad lesz ' . $cur['end_time'] . '-tól'];
     $next = q1("SELECT * FROM bookings WHERE room_id = ? AND bdate = ? AND status IN ('pending','approved') AND start_time > ? ORDER BY start_time", [$roomId, $today, $t]);
     return [true, $next ? 'Következő foglalás ' . $next['start_time'] : 'Ma nincs több foglalás'];
+}
+
+function can_edit_booking(array $b, array $u): bool
+{
+    if (!in_array($b['status'], ['pending', 'approved'], true)) return false;
+    if ($b['bdate'] < date('Y-m-d')) return false;
+    return (int)$b['user_id'] === (int)$u['id'] || is_admin($u);
+}
+
+/** Saves changes; the booking goes back to the approver. */
+function update_booking(int $id, array $data, array $by): void
+{
+    $old = booking($id);
+    $changes = [];
+    $labels = ['room_id' => 'terem', 'bdate' => 'dátum', 'start_time' => 'kezdés', 'end_time' => 'befejezés', 'headcount' => 'létszám', 'title' => 'megnevezés', 'services' => 'szolgáltatások', 'other_needs' => 'egyéb igények', 'organizer' => 'szervező', 'entry_name' => 'beléptetés'];
+    foreach ($labels as $k => $l) if ((string)$old[$k] !== (string)$data[$k]) $changes[] = $l;
+    update('bookings', $data + ['status' => 'pending', 'decided_by' => null, 'decided_at' => null, 'reject_reason' => null, 'reminded_day' => 0, 'reminded_hour' => 0, 'updated_at' => now()], 'id = ?', [$id]);
+    booking_log($id, 'modified', 'Módosította' . ($changes ? ' (' . implode(', ', $changes) . ')' : ''), (int)$by['id']);
+    $b = booking($id);
+    try { generate_booking_pdf($b); } catch (Throwable $e) { app_log('PDF hiba: ' . $e->getMessage()); }
+    try { notify_new_booking($b, [], true); } catch (Throwable $e) { app_log('Értesítés hiba: ' . $e->getMessage()); }
+}
+
+/** Creates a weekly / biweekly series. Returns [created ids, skipped dates]. */
+function create_series(array $data, array $user, int $stepDays, string $until): array
+{
+    $series = 'S' . date('YmdHis') . bin2hex(random_bytes(3));
+    $ids = []; $skipped = [];
+    $d = $data['bdate'];
+    for ($i = 0; $i < 52 && $d <= $until; $i++, $d = date('Y-m-d', strtotime("$d +$stepDays days"))) {
+        $busy = array_filter(conflicts((int)$data['room_id'], $d, $data['start_time'], $data['end_time']), fn($c) => $c['status'] === 'approved');
+        if ($busy) { $skipped[] = $d; continue; }
+        $ids[] = create_booking(['bdate' => $d, 'series_id' => $series] + $data, $user);
+    }
+    $dates = [];
+    foreach ($ids as $id) {
+        $b = booking($id);
+        $dates[] = $b['bdate'];
+        try { generate_booking_pdf($b); } catch (Throwable $e) { app_log('PDF hiba: ' . $e->getMessage()); }
+    }
+    if ($ids) {
+        try { notify_new_booking(booking($ids[0]), $dates); } catch (Throwable $e) { app_log('Értesítés hiba: ' . $e->getMessage()); }
+    }
+    return [$ids, $skipped];
+}
+
+function series_bookings(?string $series): array
+{
+    if (!$series) return [];
+    return q('SELECT id, bdate, start_time, end_time, status FROM bookings WHERE series_id = ? ORDER BY bdate', [$series])->fetchAll();
 }

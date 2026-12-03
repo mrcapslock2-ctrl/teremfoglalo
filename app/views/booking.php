@@ -26,12 +26,16 @@ $canCancel = ($own || is_admin($me)) && in_array($b['status'], ['pending', 'appr
         <dt>Egyéb igények</dt><dd><?= nl2br(e($b['other_needs'] ?: '—')) ?></dd>
         <dt>Jóváhagyó</dt><dd><?= e($group) ?><?= $b['decider_name'] ? ' – ' . e($b['decider_name']) . ', ' . e(hu_dt($b['decided_at'])) : '' ?></dd>
         <?php if ($b['status'] === 'rejected' && $b['reject_reason']): ?><dt>Indoklás</dt><dd><?= nl2br(e($b['reject_reason'])) ?></dd><?php endif; ?>
+        <?php $ser = series_bookings($b['series_id'] ?? null); if (count($ser) > 1): ?>
+        <dt>Ismétlődik</dt><dd><?= count($ser) ?> alkalom: <?php foreach ($ser as $i => $x): ?><?= $i ? ', ' : '' ?><a href="<?= e(url('booking', ['id' => $x['id']])) ?>"><?= e(hu_short($x['bdate'])) ?></a><?php endforeach; ?></dd>
+        <?php endif; ?>
         <dt>Rögzítette</dt><dd><?= e($b['creator_name']) ?> · <?= e(hu_dt($b['created_at'])) ?></dd>
       </dl>
     </div>
     <div class="row wr">
       <a class="btn primary" href="<?= e(url('pdf', ['id' => $b['id']])) ?>" target="_blank">Bejelentő megnyitása (PDF)</a>
       <a class="btn" href="<?= e(url('', ['room' => $b['room_id'], 'week' => $b['bdate']])) ?>">Megnézem a naptárban</a>
+      <?php if (can_edit_booking($b, $me)): ?><a class="btn" href="<?= e(url('new', ['edit' => $b['id']])) ?>">Módosítás</a><?php endif; ?>
       <?php if ($canCancel): ?>
       <form method="post" onsubmit="return confirm('Biztosan lemondod a foglalást?')"><?= csrf_field() ?><input type="hidden" name="action" value="cancel"><button class="btn danger">Lemondás</button></form>
       <?php endif; ?>

@@ -16,6 +16,7 @@
       <div class="grow stack-s">
         <div class="row wr"><strong class="lg"><?= e($b['title']) ?></strong>
           <?php foreach ($cf as $c): ?><span class="badge st-bad">Ütközik: <?= e($c['title']) ?> (<?= e($c['start_time'] . '–' . $c['end_time']) ?>, <?= e(STATUSES[$c['status']][0]) ?>)</span><?php endforeach; ?>
+          <?php $ser = series_bookings($b['series_id'] ?? null); if (count($ser) > 1): ?><span class="badge st-info">Ismétlődő: <?= count($ser) ?> alkalom</span><?php endif; ?>
           <?php if (add_workdays(substr($b['created_at'], 0, 10), (int)setting('min_workdays', '5')) > $b['bdate']): ?><span class="badge st-pending">Rövid határidő</span><?php endif; ?>
         </div>
         <div class="row wr"><span><i class="dot" style="background: <?= e($b['room_color']) ?>"></i><strong><?= e($b['room_name']) ?></strong></span><span><?= e(hu_date($b['bdate'])) ?> · <?= e($b['start_time'] . '–' . $b['end_time']) ?></span><span><?= (int)$b['headcount'] ?> fő</span></div>
@@ -24,6 +25,9 @@
       </div>
       <div class="row wr">
         <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="approve"><input type="hidden" name="id" value="<?= (int)$b['id'] ?>"><button class="btn ok">Engedélyezem</button></form>
+        <?php if (!empty($b['series_id']) && count(array_filter(series_bookings($b['series_id']), fn($x) => $x['status'] === 'pending')) > 1): ?>
+        <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="approve_series"><input type="hidden" name="series" value="<?= e($b['series_id']) ?>"><button class="btn ok">Teljes sorozat engedélyezése</button></form>
+        <?php endif; ?>
         <button class="btn danger" type="button" data-toggle="rej<?= (int)$b['id'] ?>">Elutasítás</button>
       </div>
     </div>

@@ -26,6 +26,12 @@ if (!qv("SELECT COUNT(*) FROM users WHERE role = 'superadmin'")) {
     exit;
 }
 
+// Fallback scheduler: reminders and the daily backup run after the page is sent
+register_shutdown_function(function () {
+    if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
+    try { run_scheduled_tasks(); } catch (Throwable $e) { app_log('Ütemező hiba: ' . $e->getMessage()); }
+});
+
 if ($method === 'POST' && !in_array($r, ['push_sub', 'push_unsub'], true)) check_csrf();
 
 // Read-only while the Főadmin previews another role
@@ -120,24 +126,56 @@ case 'calendar':
 case 'new':
     $me = require_login();
     $errors = [];
-    $in = [
+    $edit = null;
+    $editId = (int)(get('edit') ?: post('id'));
+    if ($editId) {
+        $edit = booking($editId);
+        if (!$edit || !can_edit_booking($edit, $me)) { view('message', ['msg' => 'Ez a foglalás nem módosítható.'], 'Nem módosítható'); break; }
+    }
+    $in = $edit ? [
+        'id' => $edit['id'], 'room_id' => $edit['room_id'], 'bdate' => $edit['bdate'], 'start_time' => $edit['start_time'], 'end_time' => $edit['end_time'],
+        'headcount' => $edit['headcount'], 'title' => $edit['title'], 'organizer' => $edit['organizer'], 'contact_name' => $edit['contact_name'],
+        'phone' => $edit['phone'], 'email' => $edit['email'], 'entry_name' => $edit['entry_name'],
+        'services' => array_filter(explode(',', $edit['services'])), 'other_needs' => $edit['other_needs'],
+    ] : [
         'room_id' => get('room'), 'bdate' => get('date', add_workdays(date('Y-m-d'), (int)setting('min_workdays', '5'))),
         'start_time' => get('start', '10:00'), 'end_time' => get('end', '12:00'), 'headcount' => get('headcount'),
         'title' => '', 'organizer' => $me['organizer'], 'contact_name' => $me['contact_name'], 'phone' => $me['phone'],
         'email' => $me['email'], 'entry_name' => $me['entry_name'], 'services' => [], 'other_needs' => '',
+        'repeat' => 'none', 'repeat_until' => '',
     ];
     if ($method === 'POST') {
         $in = $_POST;
-        [$data, $errors] = validate_booking($_POST, $me);
+        if ($edit) $in['id'] = $edit['id'];
+        [$data, $errors] = validate_booking($in, $me);
+        if (!$errors && $edit) {
+            update_booking((int)$edit['id'], $data, $me);
+            flash('A foglalást módosítottad. Újra jóváhagyásra került, a jóváhagyó értesítést kapott.');
+            redirect(url('booking', ['id' => $edit['id']]));
+        }
+        $repeat = in_array(post('repeat'), ['weekly', 'biweekly'], true) ? post('repeat') : 'none';
+        $until = post('repeat_until');
+        if (!$errors && $repeat !== 'none' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $until) || $until <= $data['bdate'])) {
+            $errors[] = 'Ismétlődésnél add meg, meddig tartson (a első alkalom utáni dátum).';
+        }
         if (!$errors) {
-            $id = create_booking($data, $me);
-            $b = booking($id);
-            try { generate_booking_pdf($b); } catch (Throwable $e) { app_log('PDF hiba: ' . $e->getMessage()); }
-            try { notify_new_booking($b); } catch (Throwable $e) { app_log('Értesítés hiba: ' . $e->getMessage()); }
-            redirect(url('booking', ['id' => $id, 'new' => 1]));
+            if ($repeat === 'none') {
+                $id = create_booking($data, $me);
+                $b = booking($id);
+                try { generate_booking_pdf($b); } catch (Throwable $e) { app_log('PDF hiba: ' . $e->getMessage()); }
+                try { notify_new_booking($b); } catch (Throwable $e) { app_log('Értesítés hiba: ' . $e->getMessage()); }
+                redirect(url('booking', ['id' => $id, 'new' => 1]));
+            }
+            [$ids, $skipped] = create_series($data, $me, $repeat === 'weekly' ? 7 : 14, $until);
+            if (!$ids) {
+                $errors[] = 'Egyik alkalom sem foglalható, mert mindegyik ütközik egy engedélyezett foglalással.';
+            } else {
+                if ($skipped) flash('Ezek a napok kimaradtak, mert a terem akkor már foglalt: ' . implode(', ', array_map('hu_short', $skipped)) . '.', 'bad');
+                redirect(url('booking', ['id' => $ids[0], 'new' => 1]));
+            }
         }
     }
-    view('new', ['me' => $me, 'in' => $in, 'errors' => $errors, 'rooms' => rooms()], 'Rendezvénybejelentő');
+    view('new', ['me' => $me, 'in' => $in, 'errors' => $errors, 'rooms' => rooms(), 'edit' => $edit], $edit ? 'Foglalás módosítása' : 'Rendezvénybejelentő');
     break;
 
 case 'conflicts':
@@ -225,6 +263,10 @@ case 'approvals':
             if (decide_booking((int)post('id'), 'approve', $me)) flash('Engedélyezve. A bejelentő értesítést kapott.');
         } elseif ($act === 'reject') {
             if (decide_booking((int)post('id'), 'reject', $me, post('reason'))) flash('Elutasítva. A bejelentő értesítést kapott.');
+        } elseif ($act === 'approve_series') {
+            foreach (q("SELECT id FROM bookings WHERE series_id = ? AND status = 'pending'", [post('series')])->fetchAll(PDO::FETCH_COLUMN) as $id) if (decide_booking((int)$id, 'approve', $me, '', false)) $n++;
+            if ($n) { $first = q1("SELECT id FROM bookings WHERE series_id = ? ORDER BY bdate LIMIT 1", [post('series')]); notify_series_decision(post('series')); }
+            flash($n ? "A sorozat $n alkalma engedélyezve." : 'Nincs engedélyezhető alkalom.', $n ? 'ok' : 'bad');
         } elseif ($act === 'reopen') {
             if (reopen_booking((int)post('id'), $me)) flash('A döntést visszavontad, a kérelem újra jóváhagyásra vár.');
         }
@@ -370,6 +412,76 @@ case 'display_settings':
         redirect(url('display_settings'));
     }
     view('display_settings', ['me' => $me], 'Kijelző');
+    break;
+
+// ---------- Statisztika ----------
+case 'stats':
+    $me = require_role('is_staff');
+    $month = preg_match('/^\d{4}-\d{2}$/', get('m')) ? get('m') : date('Y-m');
+    $from = $month . '-01';
+    $to = date('Y-m-t', strtotime($from));
+    $all = q('SELECT b.*, r.name AS room_name, r.color AS room_color FROM bookings b JOIN rooms r ON r.id = b.room_id WHERE b.bdate BETWEEN ? AND ?', [$from, $to])->fetchAll();
+    $appr = array_values(array_filter($all, fn($b) => $b['status'] === 'approved'));
+    $mins = fn($b) => max(0, (strtotime('2000-01-01 ' . $b['end_time']) - strtotime('2000-01-01 ' . $b['start_time'])) / 60);
+    $workdays = 0;
+    for ($t = strtotime($from); $t <= strtotime($to); $t = strtotime('+1 day', $t)) if ((int)date('N', $t) <= 5) $workdays++;
+    $capacity = $workdays * 10 * 60; // 8:00–18:00 munkanapokon
+    $rooms = [];
+    foreach (rooms(false) as $rm) $rooms[$rm['id']] = ['name' => $rm['name'], 'color' => $rm['color'], 'n' => 0, 'min' => 0];
+    $people = []; $wd = array_fill(1, 7, 0); $svc = array_fill_keys(array_keys(SERVICES), 0); $heads = 0;
+    foreach ($appr as $b) {
+        $m = $mins($b);
+        if (isset($rooms[$b['room_id']])) { $rooms[$b['room_id']]['n']++; $rooms[$b['room_id']]['min'] += $m; }
+        $k = $b['organizer'] ?: $b['contact_name'];
+        $people[$k] = ($people[$k] ?? ['n' => 0, 'min' => 0]);
+        $people[$k]['n']++; $people[$k]['min'] += $m;
+        $wd[(int)date('N', strtotime($b['bdate']))]++;
+        foreach (array_filter(explode(',', $b['services'])) as $sv) if (isset($svc[$sv])) $svc[$sv]++;
+        $heads += (int)$b['headcount'];
+    }
+    uasort($people, fn($a, $b) => $b['n'] <=> $a['n'] ?: $b['min'] <=> $a['min']);
+    $status = array_fill_keys(array_keys(STATUSES), 0);
+    foreach ($all as $b) $status[$b['status']] = ($status[$b['status']] ?? 0) + 1;
+    if (get('export') === 'csv') {
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="statisztika-' . $month . '.csv"');
+        $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
+        fputcsv($o, ['Teremfoglaló statisztika', $month], ';');
+        fputcsv($o, [], ';'); fputcsv($o, ['Terem', 'Foglalások', 'Óra', 'Kihasználtság %'], ';');
+        foreach ($rooms as $r) fputcsv($o, [$r['name'], $r['n'], round($r['min'] / 60, 1), $capacity ? round($r['min'] / $capacity * 100, 1) : 0], ';');
+        fputcsv($o, [], ';'); fputcsv($o, ['Szervező', 'Foglalások', 'Óra'], ';');
+        foreach ($people as $k => $p) fputcsv($o, [$k, $p['n'], round($p['min'] / 60, 1)], ';');
+        fputcsv($o, [], ';'); fputcsv($o, ['Állapot', 'Darab'], ';');
+        foreach ($status as $k => $n) fputcsv($o, [STATUSES[$k][0] ?? $k, $n], ';');
+        fputcsv($o, [], ';'); fputcsv($o, ['Szolgáltatás', 'Igénylések'], ';');
+        foreach ($svc as $k => $n) fputcsv($o, [SERVICES[$k], $n], ';');
+        exit;
+    }
+    view('stats', compact('me', 'month', 'rooms', 'people', 'wd', 'svc', 'status', 'capacity', 'workdays', 'appr', 'heads'), 'Statisztika');
+    break;
+
+// ---------- Adatmentés ----------
+case 'data_backup':
+    $me = require_role('is_superadmin');
+    if (get('download')) {
+        $f = data_backup_path(get('download'));
+        header('Content-Type: application/zip');
+        header('Content-Disposition: attachment; filename="' . basename($f) . '"');
+        header('Content-Length: ' . filesize($f));
+        readfile($f);
+        exit;
+    }
+    if ($method === 'POST') {
+        try {
+            $act = post('action');
+            if ($act === 'create') { $n = data_backup_create('manual'); flash('Mentés elkészült: ' . $n); }
+            elseif ($act === 'delete') { @unlink(data_backup_path(post('name'))); flash('Mentés törölve.'); }
+            elseif ($act === 'restore') { data_backup_restore(post('name')); flash('Az adatok visszaállítva. A visszaállítás előtti állapotról is készült mentés („elotte”).'); }
+        } catch (Throwable $e) { flash('Hiba: ' . $e->getMessage(), 'bad'); }
+        redirect(url('data_backup'));
+    }
+    if (setting('cron_key', '') === '') set_setting('cron_key', bin2hex(random_bytes(16)));
+    view('data_backup', ['me' => $me, 'list' => data_backups_list()], 'Adatmentés');
     break;
 
 // ---------- Szerepkör-előnézet ----------
