@@ -1,0 +1,14 @@
+# Frakció oldal – a program fájljai a ./www mappában vannak (a webes frissítés ide ír)
+services:
+  web:
+    build: .
+    container_name: frakcio-web-1
+    restart: unless-stopped
+    volumes:
+      - ./www:/var/www/html
+    networks:
+      - proxy
+networks:
+  proxy:
+    external: true
+    name: azbeszt_default
