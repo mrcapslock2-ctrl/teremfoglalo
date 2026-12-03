@@ -28,6 +28,12 @@ if (!qv("SELECT COUNT(*) FROM users WHERE role = 'superadmin'")) {
 
 if ($method === 'POST' && !in_array($r, ['push_sub', 'push_unsub'], true)) check_csrf();
 
+// Read-only while the Főadmin previews another role
+if ($method === 'POST' && in_preview() && !in_array($r, ['preview_end', 'logout'], true)) {
+    flash('Előnézetben semmi nem menthető. Lépj vissza a főadmin nézetbe.', 'bad');
+    redirect($_SERVER['HTTP_REFERER'] ?? url());
+}
+
 switch ($r) {
 
 // ---------- Auth ----------
@@ -354,8 +360,23 @@ case 'push_test':
     flash('Teszt értesítés elküldve.');
     redirect(url('profile'));
 
+// ---------- Szerepkör-előnézet ----------
+case 'preview':
+    $me = require_role('is_superadmin');
+    if ($method === 'POST' && isset(ROLES[post('role')]) && post('role') !== 'superadmin') {
+        $_SESSION['preview_role'] = post('role');
+        redirect(url());
+    }
+    view('preview', ['me' => $me], 'Nézet szerepkörönként');
+    break;
+
+case 'preview_end':
+    unset($_SESSION['preview_role']);
+    redirect(url('preview'));
+
 // ---------- Főadmin: settings ----------
 case 'settings':
+    if (is_admin(current_user()) && !is_superadmin(current_user())) redirect(url('users'));
     $me = require_role('is_superadmin');
     if ($method === 'POST') {
         $act = post('action');

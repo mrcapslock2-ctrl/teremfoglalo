@@ -160,3 +160,12 @@ form.inline{display:inline}
 .mt-s{margin-top:10px}
 details summary{cursor:pointer;color:var(--navy2);font-weight:600;min-height:32px}
 details ol{margin:8px 0 0;padding-left:20px;line-height:1.6}
+.settings-head{display:flex;flex-direction:column;gap:8px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid var(--line)}
+.tabs a{padding:10px 16px;text-decoration:none;color:#4A4F5C;font-weight:600;font-size:14px;border-bottom:3px solid transparent;margin-bottom:-2px}
+.tabs a:hover{color:var(--navy)}
+.tabs a.on{color:var(--navy);border-bottom-color:var(--orange)}
+.rolegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.rolegrid .card{display:flex;flex-direction:column}
+.preview-banner{background:#7A3A05;color:#fff}
+.preview-banner .btn{background:#fff}

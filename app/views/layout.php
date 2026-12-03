@@ -11,10 +11,9 @@ if ($me) {
         $nav[] = ['approvals', 'Jóváhagyás', $cnt];
     }
     if (is_staff($me)) $nav[] = ['admin', 'Összes foglalás'];
-    if (is_admin($me)) { $nav[] = ['users', 'Felhasználók']; $nav[] = ['rooms', 'Termek']; }
-    if (is_superadmin($me)) { $nav[] = ['settings', 'Beállítások']; $nav[] = ['updates', 'Frissítés']; }
+    if (is_admin($me)) { $nav[] = ['rooms', 'Termek']; $nav[] = ['settings', 'Beállítások']; }
 }
-$isActive = fn($r) => $active === $r || ($r === '' && $active === 'calendar');
+$isActive = fn($r) => $active === $r || ($r === '' && $active === 'calendar') || ($r === 'settings' && in_array($active, ['users', 'updates', 'preview'], true));
 ?><!doctype html>
 <html lang="hu">
 <head>
@@ -48,6 +47,12 @@ $isActive = fn($r) => $active === $r || ($r === '' && $active === 'calendar');
     <?php endif; ?>
   </div>
 </header>
+<?php if ($me && in_preview()): ?>
+<div class="preview-banner"><div class="wrap push-in">
+  <span><strong>Előnézet: így látja az oldalt egy „<?= e(ROLES[$me['role']]) ?>”.</strong> Semmi nem menthető, a gombok nem működnek.</span>
+  <form method="post" action="<?= e(url('preview_end')) ?>"><?= csrf_field() ?><button class="btn sm">Vissza a főadmin nézethez</button></form>
+</div></div>
+<?php endif; ?>
 <?php if ($me): ?>
 <div id="push-banner" class="push-banner" hidden>
   <div class="wrap push-in">

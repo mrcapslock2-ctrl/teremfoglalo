@@ -1,3 +1,4 @@
+<?php require __DIR__ . '/_tabs.php'; ?>
 <?php
 $s = fn($k, $d = '') => e(setting($k, $d));
 $modeLabel = ['google' => 'Google fiók: ' . setting('google_email', ''), 'gmail' => 'Gmail alkalmazásjelszó: ' . setting('gmail_user', ''), 'smtp' => 'Saját levelezőszerver: ' . setting('smtp_host', ''), 'php' => 'A szerver beépített levélküldése (nem megbízható)'][mail_mode()];

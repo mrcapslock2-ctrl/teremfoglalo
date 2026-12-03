@@ -11,6 +11,11 @@ function current_user(): ?array
     } catch (Throwable $e) {
         $u = null;
     }
+    // Főadmin "view as" preview: the role is swapped for display only (read-only, see index.php)
+    if ($u && $u['role'] === 'superadmin' && !empty($_SESSION['preview_role']) && isset(ROLES[$_SESSION['preview_role']])) {
+        $u['real_role'] = 'superadmin';
+        $u['role'] = $_SESSION['preview_role'];
+    }
     return $u;
 }
 
@@ -104,4 +109,10 @@ function login_throttle(bool $failed = false): bool
     if (time() - $d['t'] > 900) $d = ['n' => 0, 't' => time()];
     if ($failed) { $d['n']++; @file_put_contents($f, json_encode($d)); }
     return $d['n'] < 10;
+}
+
+function in_preview(): bool
+{
+    $u = current_user();
+    return $u && ($u['real_role'] ?? '') === 'superadmin';
 }

@@ -1,3 +1,4 @@
+<?php require __DIR__ . '/_tabs.php'; ?>
 <?php
 $stBadge = ['active' => ['Aktív', 'st-ok'], 'invited' => ['Meghívva', 'st-info'], 'disabled' => ['Letiltva', 'st-muted']];
 $form = $edit ?: ['id' => 0, 'email' => post('email'), 'organizer' => post('organizer'), 'contact_name' => post('contact_name'), 'phone' => post('phone'), 'entry_name' => post('entry_name'), 'role' => post('role', 'user'), 'status' => '', 'token' => null];
