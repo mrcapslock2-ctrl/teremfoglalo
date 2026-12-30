@@ -44,7 +44,8 @@ ffrakcio.hu {
 }
 EOF
 fi
-mv "$CADDYFILE.new" "$CADDYFILE"
+# a Caddyfile egyetlen fájlként van a konténerbe kötve: ugyanabba a fájlba írunk (mv után a konténer a régit látná)
+cat "$CADDYFILE.new" > "$CADDYFILE" && rm -f "$CADDYFILE.new"
 echo "2/5 Caddyfile frissítve"
 
 # 4. Teremfoglaló: új alapcím (e-mailek, push és Google-linkek ehhez igazodnak)
